@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Lexora.Domain/Lexora.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,39 @@
+export interface Admin { displayName: string; email: string }
+export interface Matter {
+  id: string; reference: string; title: string; client: string; practice: string; summary: string
+  status: 'open' | 'inReview' | 'closed'; priority: 'normal' | 'high'; openedAt: string; deadline: string | null
+}
+export interface Dashboard {
+  asOf: string; openMatters: number; clients: number; dueInSevenDays: number
+  recentMatters: Matter[]; upcomingDeadlines: Matter[]
+}
+
+export class ApiError extends Error {
+  constructor(readonly status: number) { super(`Workspace request failed (${status})`) }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch('/api/' + path, { credentials: 'same-origin', cache: 'no-store', ...init })
+  if (!response.ok) throw new ApiError(response.status)
+  return response.status === 204 ? undefined as T : response.json() as Promise<T>
+}
+
+async function post<T>(path: string, body?: unknown) {
+  // Tokens are bound to the current identity. Fetch a fresh one across sign-in/out.
+  const { token } = await request<{ token: string }>('auth/csrf')
+  return request<T>(path, {
+    method: 'POST',
+    headers: { 'X-CSRF-Token': token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+}
+
+export const api = {
+  async session(signal: AbortSignal) {
+    try { return await request<Admin>('auth/session', { signal }) }
+    catch (e) { if (e instanceof ApiError && e.status === 401) return null; throw e }
+  },
+  login: (email: string, password: string) => post<Admin>('auth/login', { email, password }),
+  logout: () => post<void>('auth/logout'),
+  dashboard: (signal: AbortSignal) => request<Dashboard>('dashboard', { signal }),
+}

@@ -1,0 +1,159 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Lexora.Api.OpenApi;
+using Lexora.Application.Authentication;
+using Lexora.Application.Dashboard;
+using Lexora.Infrastructure.Authentication;
+using Lexora.Infrastructure.Dashboard;
+using Lexora.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
+using Npgsql;
+
+if (args is ["--probe"])
+{
+    using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+    using var result = await client.GetAsync("http://127.0.0.1:8080/health/ready");
+    return result.IsSuccessStatusCode ? 0 : 1;
+}
+
+var initialize = args is ["--initialize"];
+var builder = WebApplication.CreateBuilder(initialize ? [] : args);
+var config = builder.Configuration;
+var localHttp = builder.Environment.IsDevelopment() && config.GetValue<bool>("LocalHttp");
+var cookieSecurity = localHttp ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+var connection = new NpgsqlConnectionStringBuilder(config.GetConnectionString("Workspace") ?? "Host=localhost;Database=lexora");
+if (config["DatabasePassword"] is { Length: > 0 } dbPassword) connection.Password = dbPassword;
+builder.Services.AddDbContext<WorkspaceDb>(options => options.UseNpgsql(connection.ConnectionString));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IDashboardReader, DashboardReader>();
+builder.Services.AddScoped<IAdminSession, AdminSession>();
+builder.Services.AddIdentity<AdminUser, IdentityRole<Guid>>(options =>
+{
+    options.User.RequireUniqueEmail = true;
+    options.Password.RequiredLength = 12;
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+})
+    .AddEntityFrameworkStores<WorkspaceDb>()
+    .AddClaimsPrincipalFactory<AdminClaimsFactory>();
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "Lexora.Session";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = cookieSecurity;
+    options.ExpireTimeSpan = TimeSpan.FromHours(4);
+    options.SlidingExpiration = false;
+    options.Events.OnValidatePrincipal = async ctx =>
+    {
+        await SecurityStampValidator.ValidatePrincipalAsync(ctx);
+        // Stamp validation refreshes claims. Keep the original four-hour expiry.
+        ctx.ShouldRenew = false;
+    };
+    options.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; };
+    options.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
+});
+builder.Services.AddAuthorization(options => options.FallbackPolicy =
+    new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireRole("Admin").Build());
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-Token";
+    options.Cookie.Name = "Lexora.Csrf";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = cookieSecurity;
+});
+var protection = builder.Services.AddDataProtection().SetApplicationName("Lexora");
+if (config["KeyDirectory"] is { Length: > 0 } keyDirectory)
+    protection.PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
+        { PermitLimit = 12, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+});
+builder.Services.AddProblemDetails();
+// The built-in MVC antiforgery authorization filter is registered by ViewFeatures.
+builder.Services.AddControllersWithViews(o => o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()))
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "Lexora workspace API", Version = "v1" });
+    options.AddSecurityDefinition("AdminSession", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.ApiKey, In = ParameterLocation.Cookie, Name = "Lexora.Session",
+        Description = "HttpOnly session cookie set by POST /api/auth/login."
+    });
+    options.OperationFilter<SessionOperationFilter>();
+});
+
+var app = builder.Build();
+if (initialize)
+{
+    using var scope = app.Services.CreateScope();
+    var services = scope.ServiceProvider;
+    var db = services.GetRequiredService<WorkspaceDb>();
+    await db.Database.MigrateAsync();
+    if (config.GetValue<bool>("GrantRuntimeAccess"))
+    {
+        await db.Database.ExecuteSqlRawAsync("""
+            GRANT SELECT ON "Clients", "Matters", "AspNetUsers", "AspNetRoles", "AspNetUserRoles",
+                "AspNetUserClaims", "AspNetRoleClaims" TO lexora_app;
+            GRANT UPDATE ON "AspNetUsers" TO lexora_app;
+            """);
+    }
+    if (config.GetValue<bool>("SeedDemo"))
+    {
+        var password = config["DemoAdminPassword"];
+        if (string.IsNullOrWhiteSpace(password)) throw new InvalidOperationException("DemoAdminPassword is required for demo setup.");
+        await DemoInitializer.SeedAsync(db, services.GetRequiredService<UserManager<AdminUser>>(),
+            services.GetRequiredService<RoleManager<IdentityRole<Guid>>>(), password, TimeProvider.System.GetUtcNow());
+    }
+    return 0;
+}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+if (!app.Environment.IsDevelopment()) { app.UseHsts(); app.UseHttpsRedirection(); }
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.Headers.XContentTypeOptions = "nosniff";
+    ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+    ctx.Response.Headers["X-Frame-Options"] = "DENY";
+    ctx.Response.Headers["Content-Security-Policy"] = ctx.Request.Path.StartsWithSegments("/swagger") && app.Environment.IsDevelopment()
+        ? "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
+        : "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; img-src 'self' data:";
+    await next();
+});
+if (app.Environment.IsDevelopment()) { app.UseSwagger(); app.UseSwaggerUI(); }
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.MapGet("/health/ready", async (WorkspaceDb db, CancellationToken ct) =>
+{
+    try
+    {
+        // Read a migrated table so an empty database cannot report ready.
+        await db.Matters.AnyAsync(ct);
+        return Results.Ok(new { status = "ready" });
+    }
+    catch (Exception) when (!ct.IsCancellationRequested) { return Results.StatusCode(503); }
+}).AllowAnonymous().ExcludeFromDescription();
+app.MapFallback("/api/{**path}", () => Results.NotFound()).AllowAnonymous();
+app.MapFallbackToFile("index.html").AllowAnonymous();
+await app.RunAsync();
+return 0;
+
+public partial class Program { }

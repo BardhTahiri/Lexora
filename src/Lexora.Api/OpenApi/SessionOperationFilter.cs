@@ -1,0 +1,27 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.OpenApi;
+using Swashbuckle.AspNetCore.SwaggerGen;
+
+namespace Lexora.Api.OpenApi;
+
+public sealed class SessionOperationFilter : IOperationFilter
+{
+    public void Apply(OpenApiOperation operation, OperationFilterContext context)
+    {
+        if (context.ApiDescription.HttpMethod == "POST")
+        {
+            operation.Parameters ??= [];
+            operation.Parameters.Add(new OpenApiParameter
+            {
+                Name = "X-CSRF-Token", In = ParameterLocation.Header, Required = true,
+                Description = "Fetch /api/auth/csrf in the same browser session immediately before this request.",
+                Schema = new OpenApiSchema { Type = JsonSchemaType.String }
+            });
+        }
+        if (!context.ApiDescription.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any())
+        {
+            operation.Security = [new OpenApiSecurityRequirement
+                { [new OpenApiSecuritySchemeReference("AdminSession", context.Document)] = [] }];
+        }
+    }
+}

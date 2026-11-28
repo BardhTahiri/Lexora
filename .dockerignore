@@ -1,0 +1,10 @@
+.git
+.agents
+.local
+.env*
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report

@@ -1,0 +1,42 @@
+name: Milestone checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Configure isolated demo
+        run: node scripts/setup-demo.mjs
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Check frontend
+        working-directory: frontend
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Build and start the workspace
+        run: docker compose up --build --wait app
+      - name: Run .NET unit and PostgreSQL integration tests
+        run: docker compose --profile checks run --build --rm tests
+      - name: Check EF migration snapshot
+        run: docker compose --profile checks run --rm --entrypoint dotnet tests ef migrations has-pending-model-changes --no-build --configuration Release --project src/Lexora.Infrastructure --startup-project src/Lexora.Api
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Verify browser workflows and accessibility
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Stop CI services
+        if: always()
+        run: docker compose down --volumes

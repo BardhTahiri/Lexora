@@ -1,0 +1,134 @@
+using System.Net;
+using System.Net.Http.Json;
+using Lexora.Api.Controllers;
+using Lexora.Application.Authentication;
+using Lexora.Application.Dashboard;
+using Lexora.Domain.Matters;
+using Lexora.Infrastructure.Dashboard;
+using Lexora.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Xunit;
+
+namespace Lexora.Tests;
+
+[Trait("Category", "Postgres")]
+public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceFixture>
+{
+    private HttpClient Client() => fixture.App.CreateClient(new WebApplicationFactoryClientOptions
+        { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
+
+    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object? body = null)
+    {
+        var csrf = await client.GetFromJsonAsync<CsrfToken>("/api/auth/csrf");
+        using var request = new HttpRequestMessage(HttpMethod.Post, path);
+        request.Headers.Add("X-CSRF-Token", csrf!.Token);
+        if (body is not null) request.Content = JsonContent.Create(body);
+        return await client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task Sign_in_refresh_and_sign_out_use_protected_session()
+    {
+        using var client = Client();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/dashboard")).StatusCode);
+        var credentials = new { email = DemoInitializer.Email, password = fixture.Password };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/auth/login", credentials)).StatusCode);
+        var login = await PostAsync(client, "/api/auth/login", credentials);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var cookie = Assert.Single(login.Headers.GetValues("Set-Cookie"), s => s.StartsWith("Lexora.Session="));
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=strict", cookie, StringComparison.OrdinalIgnoreCase);
+        var profile = await client.GetFromJsonAsync<AdminProfile>("/api/auth/session");
+        Assert.Equal("Avery Morgan", profile!.DisplayName);
+
+        var response = await client.GetAsync("/api/dashboard");
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var board = await response.Content.ReadFromJsonAsync<WorkspaceDashboard>(
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+            { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
+        Assert.Equal(5, board!.Clients);
+        Assert.Equal(5, board.OpenMatters);
+        Assert.Equal(3, board.DueInSevenDays);
+        Assert.Equal(6, board.RecentMatters.Select(m => m.Id).Distinct().Count());
+        Assert.Equal("Orchard land transfer", board.UpcomingDeadlines[0].Title);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/auth/logout", null)).StatusCode);
+        using var otherSession = Client();
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(otherSession, "/api/auth/login", credentials)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(client, "/api/auth/logout")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/session")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await otherSession.GetAsync("/api/dashboard")).StatusCode);
+    }
+
+    [Fact]
+    public async Task OpenApi_describes_cookie_authorization_and_csrf_header()
+    {
+        using var client = Client();
+        var document = await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/swagger/v1/swagger.json");
+        var paths = document.GetProperty("paths");
+        Assert.True(paths.GetProperty("/api/dashboard").GetProperty("get").GetProperty("security")[0].TryGetProperty("AdminSession", out _));
+        var parameters = paths.GetProperty("/api/auth/login").GetProperty("post").GetProperty("parameters");
+        Assert.Contains(parameters.EnumerateArray(), p => p.GetProperty("name").GetString() == "X-CSRF-Token");
+    }
+
+    [Fact]
+    public async Task Invalid_credentials_and_missing_admin_role_cannot_open_workspace()
+    {
+        using var scope = fixture.App.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AdminUser>>();
+        var user = new AdminUser { UserName = "reader@example.test", Email = "reader@example.test", DisplayName = "Reader" };
+        Assert.True((await users.CreateAsync(user, fixture.Password)).Succeeded);
+        using var client = Client();
+        var wrong = await PostAsync(client, "/api/auth/login", new { email = DemoInitializer.Email, password = "incorrect" });
+        var denied = await PostAsync(client, "/api/auth/login", new { email = user.Email, password = fixture.Password });
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/dashboard")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Database_enforces_unique_reference_client_fk_and_valid_status()
+    {
+        await using var db = new NpgsqlConnection(fixture.ScopedConnection);
+        await db.OpenAsync();
+        async Task Reject(string sql, string state)
+        {
+            await using var cmd = new NpgsqlCommand(sql, db);
+            var error = await Assert.ThrowsAsync<PostgresException>(() => cmd.ExecuteNonQueryAsync());
+            Assert.Equal(state, error.SqlState);
+        }
+        await Reject("""UPDATE "Matters" SET "Reference" = 'same'""", PostgresErrorCodes.UniqueViolation);
+        await Reject("""UPDATE "Matters" SET "ClientId" = gen_random_uuid()""", PostgresErrorCodes.ForeignKeyViolation);
+        await Reject("""UPDATE "Matters" SET "Status" = 'Unknown'""", PostgresErrorCodes.CheckViolation);
+    }
+
+    [Fact]
+    public async Task Deadline_window_includes_today_and_excludes_day_seven_closed_and_past_matters()
+    {
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkspaceDb>();
+        var today = DateOnly.FromDateTime(WorkspaceFixture.SeedDate.UtcDateTime).AddYears(1);
+        var client = new Client("Window test");
+        foreach (var (offset, status) in new[] { (-1, MatterStatus.Open), (0, MatterStatus.Open), (6, MatterStatus.InReview), (7, MatterStatus.Open), (1, MatterStatus.Closed) })
+        {
+            db.Matters.Add(new Matter(client, $"window-{offset}", "Window matter", "Property", "Test",
+                status, MatterPriority.Normal, WorkspaceFixture.SeedDate, today.AddDays(offset)));
+        }
+        try
+        {
+            await db.SaveChangesAsync();
+            var board = await new DashboardReader(db).ReadAsync(today, default);
+            Assert.Equal(2, board.DueInSevenDays);
+            Assert.Equal(new[] { today, today.AddDays(6), today.AddDays(7) }, board.UpcomingDeadlines.Select(m => m.Deadline!.Value));
+        }
+        finally
+        {
+            await db.Matters.Where(m => m.ClientId == client.Id).ExecuteDeleteAsync();
+            await db.Clients.Where(c => c.Id == client.Id).ExecuteDeleteAsync();
+        }
+    }
+}

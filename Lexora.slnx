@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Lexora.Api/Lexora.Api.csproj" />
+    <Project Path="src/Lexora.Application/Lexora.Application.csproj" />
+    <Project Path="src/Lexora.Domain/Lexora.Domain.csproj" />
+    <Project Path="src/Lexora.Infrastructure/Lexora.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Lexora.Tests/Lexora.Tests.csproj" />
+  </Folder>
+</Solution>

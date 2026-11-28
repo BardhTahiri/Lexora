@@ -1,0 +1,45 @@
+using Lexora.Domain.Matters;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace Lexora.Infrastructure.Persistence;
+
+public sealed class WorkspaceDb(DbContextOptions<WorkspaceDb> options)
+    : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid>(options)
+{
+    public DbSet<Client> Clients => Set<Client>();
+    public DbSet<Matter> Matters => Set<Matter>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        base.OnModelCreating(model);
+        model.Entity<AdminUser>().Property(u => u.DisplayName).HasMaxLength(120);
+        model.Entity<AdminUser>().HasIndex(u => u.NormalizedEmail).IsUnique();
+        model.Entity<Client>(c =>
+        {
+            c.Property(x => x.Name).HasMaxLength(160);
+            c.ToTable(t => t.HasCheckConstraint("CK_Client_Name", "length(btrim(\"Name\")) > 0"));
+        });
+        model.Entity<Matter>(m =>
+        {
+            m.HasOne(x => x.Client).WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Restrict);
+            m.HasIndex(x => x.Reference).IsUnique();
+            m.HasIndex(x => new { x.OpenedAt, x.Reference });
+            m.HasIndex(x => x.Deadline);
+            m.Property(x => x.Reference).HasMaxLength(24);
+            m.Property(x => x.Title).HasMaxLength(160);
+            m.Property(x => x.Practice).HasMaxLength(64);
+            m.Property(x => x.Summary).HasMaxLength(1000);
+            m.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            m.Property(x => x.Priority).HasConversion<string>().HasMaxLength(16);
+            m.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Matter_Status", "\"Status\" IN ('Open', 'InReview', 'Closed')");
+                t.HasCheckConstraint("CK_Matter_Priority", "\"Priority\" IN ('Normal', 'High')");
+                t.HasCheckConstraint("CK_Matter_Deadline", "\"Deadline\" >= (\"OpenedAt\" AT TIME ZONE 'UTC')::date");
+                t.HasCheckConstraint("CK_Matter_Text", "length(btrim(\"Title\")) > 0 AND length(btrim(\"Reference\")) > 0 AND length(btrim(\"Practice\")) > 0 AND length(btrim(\"Summary\")) > 0");
+            });
+        });
+    }
+}

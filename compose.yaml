@@ -1,0 +1,85 @@
+name: lexora
+services:
+  db:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_DB: lexora
+      POSTGRES_USER: lexora_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?Run node scripts/setup-demo.mjs}
+      LEXORA_RUNTIME_PASSWORD: ${APP_DB_PASSWORD:?Run node scripts/setup-demo.mjs}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./docker/db/01-runtime-role.sql:/docker-entrypoint-initdb.d/01-runtime-role.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "lexora_owner", "-d", "lexora"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  init:
+    image: lexora-workspace:local
+    pull_policy: never
+    command: ["--initialize"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Workspace: Host=db;Database=lexora;Username=lexora_owner
+      DatabasePassword: ${DB_OWNER_PASSWORD}
+      SeedDemo: "true"
+      GrantRuntimeAccess: "true"
+      DemoAdminPassword: ${DEMO_ADMIN_PASSWORD:?Run node scripts/setup-demo.mjs}
+    restart: "no"
+
+  app:
+    image: lexora-workspace:local
+    build:
+      context: .
+      target: workspace
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      LocalHttp: "true"
+      ConnectionStrings__Workspace: Host=db;Database=lexora;Username=lexora_app
+      DatabasePassword: ${APP_DB_PASSWORD}
+      KeyDirectory: /var/lib/lexora/keys
+    ports:
+      - "127.0.0.1:${LEXORA_PORT:-5080}:8080"
+    volumes:
+      - keys:/var/lib/lexora/keys
+      - files:/var/lib/lexora/files
+    healthcheck:
+      test: ["CMD", "dotnet", "Lexora.Api.dll", "--probe"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 5s
+
+  mailpit:
+    profiles: ["mail"]
+    image: axllent/mailpit:v1.29.1
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  tests:
+    profiles: ["checks"]
+    build:
+      context: .
+      target: checks
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LEXORA_TEST_CONNECTION: Host=db;Database=lexora;Username=lexora_owner;Password=${DB_OWNER_PASSWORD}
+
+volumes:
+  postgres:
+  keys:
+  files:

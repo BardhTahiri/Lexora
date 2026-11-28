@@ -1,0 +1,31 @@
+# Milestone 1 API
+
+The API and React application share an origin. The development OpenAPI document is available at [Swagger JSON](http://127.0.0.1:5080/swagger/v1/swagger.json). The [Swagger UI](http://127.0.0.1:5080/swagger/) can use the same browser cookies as the workspace.
+
+| Method | Route | Caller | Success |
+| --- | --- | --- | --- |
+| GET | `/api/auth/csrf` | Any | 200 with `{ "token": "…" }` and an HttpOnly antiforgery cookie |
+| POST | `/api/auth/login` | Anonymous with CSRF | 200 with `displayName` and `email`. Sets an HttpOnly session cookie |
+| GET | `/api/auth/session` | Admin | 200 with the signed-in administrator’s display name and email |
+| POST | `/api/auth/logout` | Admin with CSRF | 204. Clears the browser cookie and revokes the administrator’s sessions |
+| GET | `/api/dashboard` | Admin | 200 with UTC `asOf`, aggregate counts and bounded lists |
+| GET | `/health/ready` | Any | 200 with `{"status":"ready"}` after a successful database read, or 503 |
+
+## Session flow
+
+1. Fetch the CSRF endpoint and retain its cookie. Put the returned request token in the `X-CSRF-Token` header of the following POST.
+2. Post JSON containing `email` and `password` to the login endpoint. A generic 401 covers invalid credentials, lockout and ineligible users. Request validation and CSRF failures return 400. The sign-in rate limit returns 429 and an oversized request can return 413.
+3. Read the session and dashboard with the same cookie jar. Private responses specify `Cache-Control: no-store`. A missing or expired session returns 401. A principal without the required role returns 403.
+4. Fetch CSRF again after login, then POST to logout. A request token obtained under the anonymous identity cannot authorize an authenticated mutation. Authentication errors use HTTP status codes that the UI can handle in place. API validation and error responses use Problem Details.
+
+## Dashboard fields
+
+| Field | Meaning |
+| --- | --- |
+| `asOf` | Server’s UTC calendar date, in `YYYY-MM-DD` format |
+| `openMatters`, `clients` | All non-closed matters and all registered clients |
+| `dueInSevenDays` | Non-closed matters with a deadline between today and today + 6 days inclusive |
+| `recentMatters` | Up to six summaries ordered by opening instant descending, then reference ascending |
+| `upcomingDeadlines` | Up to four non-closed matters with deadlines on or after today, ordered by deadline then reference |
+
+A summary contains `id`, `reference`, `title`, `client`, `practice`, `summary`, `status`, `priority`, `openedAt` and nullable `deadline`. Status values are `open`, `inReview` and `closed`. Priority values are `normal` and `high`. Empty workspaces return zero counts and empty arrays. Counts cover the whole practice even when a list reaches its display limit.

@@ -1,0 +1,33 @@
+# Milestones (update after each task)
+- [x] M1 Nov 27: scaffold, Docker, DB/migrations, auth, seed, UI shell, CI. Clean-clone startup and login verified locally.
+- [ ] M2 Nov 28: clients/matters/tasks/notes, search/filter, PDF upload and preview. Verify persisted CRUD.
+- [ ] M3 Nov 29: immutable versions, signature requests, token policy, outbox, PDF generation. Test concurrency and failures.
+- [ ] M4 Nov 30: public sign portal, admin signing, state progress, email delivery, signed PDF download. E2E.
+- [ ] M5 Dec 1: external upload, review/correction loop, notifications/activity, pending actions. E2E.
+- [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
+- [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
+## Current status
+Milestone 1 is complete and awaiting review. The running workspace supports Admin sign-in, a persisted matter dashboard, read-only matter details, upcoming deadlines and sign-out. The seed contains five fictional clients and six matters. See [setup and review instructions](README.md), [API contracts](docs/API.md) and [ADR 0001](docs/decisions/0001-workspace-foundation.md).
+
+### Verification on 27 November 2026
+
+| Check | Executed result |
+| --- | --- |
+| Fresh Git clone of a temporary local snapshot, `node scripts/setup-demo.mjs`, `docker compose up --build --wait app` | Created new volumes and credentials. Migration and seed completed. App and database became healthy. Admin login succeeded. |
+| Repeat `docker compose run --rm init`, then `docker compose up -d --force-recreate --no-deps --wait app` | The original authenticated session still worked. All six matter IDs, details and dates were identical after replacement. |
+| `dotnet build Lexora.slnx -c Release`, `docker compose --profile checks run --rm tests` | Release build had zero warnings or errors. All 11 domain and PostgreSQL/HTTP tests passed, including while the seeded review app was running. |
+| `dotnet ef migrations has-pending-model-changes` with the Infrastructure project and API startup project | No model drift, verified natively and in the Linux test image. Full command in README. |
+| `npm ci`, `npm run lint`, `npm run build`, `npm test` | Clean installation, ESLint, TypeScript and Vite build passed. All four frontend unit tests passed. |
+| `npm run test:e2e` | All five Playwright tests passed against the Compose app. Inspected dashboard screenshots at 375, 768 and 1440 px. The configured axe checks found zero violations on the sign-in and dashboard views. |
+| `npm audit --audit-level=moderate`, `dotnet list Lexora.slnx package --vulnerable --include-transitive` | Registries reported zero known vulnerabilities. The generated local credentials were absent from the deliverable source scan. |
+| PostgreSQL runtime-role privilege inspection, `docker compose ps` | Verified matter reads permitted, matter insertion and schema/database creation denied. App, database and optional Mailpit passed health checks. |
+
+Integration tests caught a missing MVC antiforgery registration and incorrect login validation metadata. Browser checks caught lost keyboard focus after closing a matter. The final passing runs include all three fixes.
+
+### Review boundary
+
+The app models one shared practice. Sign-out revokes an administrator’s sessions across devices. Local Compose uses loopback HTTP and a host-protected key volume. The GitHub Actions workflow is configured and its constituent checks ran locally. A hosted Actions run awaits a future authorized push.
+
+M2 is the next milestone after review, starting with persisted client and matter editing. Public action-scoped links, signing, email delivery and submission review remain scheduled in M3–M5.
+## Priority
+Required end-to-end workflows first. Optional command palette, real-time SignalR, calendar and AI only if everything mandatory passes (prefer skipping AI).

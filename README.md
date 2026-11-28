@@ -1,0 +1,67 @@
+# Lexora
+
+Lexora is a legal matter workspace for the Amanet take-home. Milestone 1 delivers administrator sign-in and a read-only practice dashboard backed by PostgreSQL. The demo contains five fictional clients and six matters. Select a matter or deadline to inspect its file summary.
+
+## Run the local demo
+
+Install Docker with Compose v2 or newer and Node.js 22.22 (the version used by CI). Run these commands from the repository root.
+
+```sh
+node scripts/setup-demo.mjs
+docker compose up --build --wait app
+```
+
+Open the [local workspace](http://127.0.0.1:5080). Sign in with **admin@lexora.example** and the value of **DEMO_ADMIN_PASSWORD** in the generated root `.env`. Each checkout generates its own credentials. The setup command preserves an existing file. Keep it with its database volume between runs.
+
+The first build downloads the SDK, packages and base images. The initializer applies EF migrations and seeds the demo before the web service starts. Reopening the app preserves matter IDs, dates and the administrator’s password. `docker compose down` stops the services and retains named volumes. Use `LEXORA_PORT` in `.env` to change the host port if needed.
+
+| Local surface | Purpose |
+| --- | --- |
+| [Workspace](http://127.0.0.1:5080) | Sign in, inspect matter summaries, review deadlines and sign out |
+| [Swagger UI](http://127.0.0.1:5080/swagger) | Explore the development API and its cookie and CSRF contracts |
+| [Readiness](http://127.0.0.1:5080/health/ready) | Verifies a read from the migrated matters table |
+| [Mailpit](http://127.0.0.1:8025) | Local mail viewer, available with `docker compose --profile mail up -d --wait mailpit` |
+
+## Verify
+
+With the demo running, execute the same checks used by CI. The .NET suite migrates a fresh, randomly named PostgreSQL schema, seeds it twice and removes its own schema at the end.
+
+```sh
+docker compose --profile checks run --build --rm tests
+docker compose --profile checks run --rm --entrypoint dotnet tests ef migrations has-pending-model-changes --no-build --configuration Release --project src/Lexora.Infrastructure --startup-project src/Lexora.Api
+cd frontend
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+On Linux CI, use `npx playwright install --with-deps chromium`. Playwright reads the local demo password from the root `.env` and supports `LEXORA_BASE_URL` for an alternate port. Its browser tests cover login, reload, matter details, keyboard dismissal, logout, error recovery, empty data, session expiry and automated accessibility checks. Screenshots are written under the ignored `frontend/test-results` directory.
+
+For native .NET development, use the SDK in `global.json`, run `dotnet restore --locked-mode` and `dotnet tool restore`. Set `LEXORA_TEST_CONNECTION` to a dedicated PostgreSQL database whose role can create test schemas, then run `dotnet test Lexora.slnx -c Release`. For frontend iteration, run `npm run dev` in `frontend` while Compose serves the API on port 5080. Vite proxies same-origin API requests.
+
+## Repository guide
+
+| Path | Responsibility |
+| --- | --- |
+| `src/Lexora.Domain` | Clients, matters and their construction rules |
+| `src/Lexora.Application` | Dashboard and administrator session contracts |
+| `src/Lexora.Infrastructure` | Identity, EF mapping, migrations, seed and dashboard projection |
+| `src/Lexora.Api` | MVC controllers, authorization policy, OpenAPI and application startup |
+| `frontend/src` | React session handling, accessible login and workspace views |
+| `tests/Lexora.Tests`, `frontend/e2e` | Domain, PostgreSQL/HTTP and browser checks |
+| `compose.yaml`, `Dockerfile`, `.github/workflows/ci.yml` | Local stack, reproducible builds and CI |
+
+The dashboard definition and initialization trade-offs are recorded in the [architecture decision](docs/decisions/0001-workspace-foundation.md). The [API guide](docs/API.md) explains session handling and response semantics. [PLANS.md](PLANS.md) records the milestone boundary and verification results.
+
+## Local operations and limits
+
+- If initialization fails, inspect `docker compose logs init`. Correct the connection or seed configuration and run `docker compose up --wait app` again. Changing a password in `.env` does not rotate an existing PostgreSQL or Identity password.
+- The app and Mailpit bind to loopback. PostgreSQL is internal to Compose. The local environment permits HTTP and exposes Swagger. A hosted installation needs HTTPS, host allowlisting, protected key storage, managed secrets, database backups and a recovery procedure.
+- A named volume stores data-protection keys across app restarts. A separate private volume reserves space for the PDF workflows. Email and file operations begin in later milestones.
+- The demo models one shared practice. Dates use UTC for the dashboard and date-only values for deadlines. Seed deadlines are relative to the first initialization and naturally age. M2 adds editing, search, tasks, notes and PDF handling. M3–M5 cover client links, signing and external submissions.
+
+The architectural photograph is by Carol M. Highsmith. The Library of Congress lists no known restrictions on publication. Fonts and photography are served locally. [Library of Congress collection record](https://www.loc.gov/item/2011632073/)
