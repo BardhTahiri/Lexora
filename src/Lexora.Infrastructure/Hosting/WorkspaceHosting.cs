@@ -35,6 +35,8 @@ public static class WorkspaceHosting
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddScoped<IWorkspaceHealth, WorkspaceHealth>();
         builder.Services.AddScoped<IDashboardStore, DashboardReader>();
+        builder.Services.AddScoped<IClientService, ClientService>();
+        builder.Services.AddScoped<IClientStore, ClientStore>();
         builder.Services.AddScoped<IDashboardService, DashboardService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
         builder.Services.AddScoped<IIdentitySession, AdminSession>();
@@ -116,6 +118,7 @@ public static class WorkspaceHosting
             GRANT SELECT ON "Clients", "Matters", "AspNetUsers", "AspNetRoles", "AspNetUserRoles",
                 "AspNetUserClaims", "AspNetRoleClaims" TO lexora_app;
             GRANT UPDATE ON "AspNetUsers" TO lexora_app;
+            GRANT INSERT ("Id", "Name"), UPDATE ("Name") ON "Clients" TO lexora_app;
             """);
         }
         if (app.Configuration.GetValue<bool>("SeedDemo"))

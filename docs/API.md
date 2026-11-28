@@ -29,3 +29,14 @@ The API and React application share an origin. The development OpenAPI document 
 | `upcomingDeadlines` | Up to four non-closed matters with deadlines on or after today, ordered by deadline then reference |
 
 A summary contains `id`, `reference`, `title`, `client`, `practice`, `summary`, `status`, `priority`, `openedAt` and nullable `deadline`. Status values are `open`, `inReview` and `closed`. Priority values are `normal` and `high`. Empty workspaces return zero counts and empty arrays. Counts cover the whole practice even when a list reaches its display limit.
+## Client directory
+
+All three endpoints require the Admin session. POST and PUT also require a fresh `X-CSRF-Token`.
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| GET /api/clients | Optional `search` (literal case-insensitive substring, up to 160 characters) and `page` (starts at 1) | 200 with up to 25 objects containing `id` and `name`, ordered by name then ID |
+| POST /api/clients | JSON object with `name` | 201 with the assigned ID and trimmed name |
+| PUT /api/clients/{id} | JSON object with `name` | 204 after saving the name |
+
+A blank name or input longer than 160 characters returns 400. A missing client on edit returns 404. IDs identify clients even when names match. Concurrent renames use the last committed value.

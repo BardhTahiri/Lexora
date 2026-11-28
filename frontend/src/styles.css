@@ -169,7 +169,7 @@ dialog dd { font-weight: 600; font-size: 13px; margin: 3px 0 0; }
   .signin-art { min-height: 15svh; }
   .art-caption { display: none; }
   .sidebar { flex-wrap: wrap; gap: 12px; padding: 14px 16px 8px; }
-  .sidebar nav { order: 3; width: 100%; justify-content: space-between; }
+  .sidebar nav { order: 3; width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sidebar nav a { justify-content: center; padding: 10px 8px; }
   .workspace-grid { grid-template-columns: 1fr; gap: 16px; }
   .main { padding: 16px; }
@@ -193,3 +193,13 @@ dialog dd { font-weight: 600; font-size: 13px; margin: 3px 0 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.clients { display: grid; gap: 18px; max-width: 850px; }
+.clients h1 { font: 42px/1.1 var(--serif); }
+.clients h2 { font: 28px/1.2 var(--serif); margin-bottom: 14px; }
+.clients .panel { padding: clamp(16px, 3vw, 28px); }
+.clients label { display: block; font-weight: 600; margin-bottom: 6px; }
+.clients input { width: 100%; padding: 10px; border: 1px solid #879486; border-radius: 6px; }
+.clients .primary { margin: 12px 8px 0 0; padding: 0 16px; }
+.clients [role=status] { margin-inline: 8px; }
+.clients li, .clients nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.clients li { border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

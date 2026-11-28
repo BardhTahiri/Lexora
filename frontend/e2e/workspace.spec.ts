@@ -10,6 +10,23 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 const sizes = [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]
+test('admin adds, renames and finds a persisted client', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const name = 'Fictional Studio ' + crypto.randomUUID()
+  await signIn(page)
+  await page.getByRole('link', { name: 'Clients', exact: true }).click()
+  await page.getByLabel('Client name').fill(name)
+  await page.getByRole('button', { name: 'Add client' }).click()
+  await expect(page.getByText('Client added.')).toBeVisible()
+  await page.getByLabel('Search clients').fill(name)
+  await page.getByRole('button', { name: 'Edit ' + name, exact: true }).click()
+  await page.getByLabel('Client name').fill(name + ' LLP')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText('Client name updated.')).toBeVisible()
+  await page.reload()
+  await page.getByLabel('Search clients').fill(name)
+  await expect(page.getByRole('button', { name: 'Edit ' + name + ' LLP' })).toBeVisible()
+})
 for (const viewport of sizes) {
   test(`admin workspace at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport)

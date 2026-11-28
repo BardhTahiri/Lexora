@@ -1,4 +1,5 @@
 export interface Admin { displayName: string; email: string }
+export interface ClientDetails { id: string; name: string }
 export interface Matter {
   id: string; reference: string; title: string; client: string; practice: string; summary: string
   status: 'open' | 'inReview' | 'closed'; priority: 'normal' | 'high'; openedAt: string; deadline: string | null
@@ -18,11 +19,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.status === 204 ? undefined as T : response.json() as Promise<T>
 }
 
-async function post<T>(path: string, body?: unknown) {
+async function write<T>(path: string, body?: unknown, method = 'POST') {
   // Tokens are bound to the current identity. Fetch a fresh one across sign-in/out.
   const { token } = await request<{ token: string }>('auth/csrf')
   return request<T>(path, {
-    method: 'POST',
+    method,
     headers: { 'X-CSRF-Token': token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   })
@@ -33,7 +34,11 @@ export const api = {
     try { return await request<Admin>('auth/session', { signal }) }
     catch (e) { if (e instanceof ApiError && e.status === 401) return null; throw e }
   },
-  login: (email: string, password: string) => post<Admin>('auth/login', { email, password }),
-  logout: () => post<void>('auth/logout'),
+  login: (email: string, password: string) => write<Admin>('auth/login', { email, password }),
+  logout: () => write<void>('auth/logout'),
+  clients: (search: string, page: number, signal: AbortSignal) =>
+    request<ClientDetails[]>('clients?' + new URLSearchParams({ search, page: String(page) }), { signal }),
+  createClient: (name: string) => write<ClientDetails>('clients', { name }),
+  renameClient: (id: string, name: string) => write<void>('clients/' + id, { name }, 'PUT'),
   dashboard: (signal: AbortSignal) => request<Dashboard>('dashboard', { signal }),
 }

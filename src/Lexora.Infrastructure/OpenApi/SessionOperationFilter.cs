@@ -8,7 +8,7 @@ public class SessionOperationFilter : IOperationFilter
 {
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {
-        if (context.ApiDescription.HttpMethod == "POST")
+        if (context.ApiDescription.HttpMethod is "POST" or "PUT")
         {
             operation.Parameters ??= [];
             operation.Parameters.Add(new OpenApiParameter

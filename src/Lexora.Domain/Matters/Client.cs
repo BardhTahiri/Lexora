@@ -6,9 +6,15 @@ public class Client
 
     public Client(string name)
     {
+        Rename(name);
+    }
+
+    public void Rename(string name)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        Name = name.Trim();
-        if (Name.Length > 160) throw new ArgumentOutOfRangeException(nameof(name));
+        var trimmed = name.Trim();
+        if (trimmed.Length > 160) throw new ArgumentOutOfRangeException(nameof(name));
+        Name = trimmed;
     }
 
     public Guid Id { get; private set; } = Guid.NewGuid();
