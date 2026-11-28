@@ -74,6 +74,8 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(matter.Reference, revised.Reference);
             Assert.Equal(matter.ClientId, revised.ClientId);
             var archivePath = editPath + "/archive";
+            Assert.Equal(HttpStatusCode.NotFound,
+                (await PostAsync(http, $"/api/matters/{Guid.NewGuid()}/archive")).StatusCode);
             var search = "/api/matters?search=REVISED&status=InReview";
             var matches = await http.GetStreamAsync(search);
             using (var result = await System.Text.Json.JsonDocument.ParseAsync(matches))
@@ -197,6 +199,19 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
         using var client = Client();
         var document = await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/swagger/v1/swagger.json");
         var paths = document.GetProperty("paths");
+        Assert.True(paths.GetProperty("/api/dashboard").GetProperty("get").GetProperty("responses").TryGetProperty("200", out _));
+        var create = paths.GetProperty("/api/clients").GetProperty("post").GetProperty("responses");
+        Assert.EndsWith("/ClientDetails", create.GetProperty("201").GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString());
+        Assert.True(create.TryGetProperty("400", out _));
+        var edit = paths.GetProperty("/api/matters/{id}").GetProperty("put").GetProperty("responses");
+        Assert.True(edit.TryGetProperty("204", out _));
+        Assert.True(edit.TryGetProperty("404", out _));
+        var archive = paths.GetProperty("/api/matters/{id}/archive").GetProperty("post").GetProperty("responses");
+        Assert.True(archive.TryGetProperty("204", out _));
+        Assert.True(archive.TryGetProperty("404", out _));
+        var search = paths.GetProperty("/api/matters").GetProperty("get").GetProperty("responses");
+        Assert.EndsWith("/MatterPage", search.GetProperty("200").GetProperty("content")
+            .GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString());
         Assert.True(paths.GetProperty("/api/dashboard").GetProperty("get").GetProperty("security")[0].TryGetProperty("AdminSession", out _));
         var parameters = paths.GetProperty("/api/auth/login").GetProperty("post").GetProperty("parameters");
         Assert.Contains(parameters.EnumerateArray(), p => p.GetProperty("name").GetString() == "X-CSRF-Token");

@@ -23,8 +23,6 @@ public class AuthController : ControllerBase
         new CsrfToken { Token = antiforgery.GetAndStoreTokens(HttpContext).RequestToken! };
 
     [AllowAnonymous, EnableRateLimiting("login"), HttpPost("login"), RequestSizeLimit(4096)]
-    [ProducesResponseType<AdminProfile>(200), ProducesResponseType<ProblemDetails>(400),
-     ProducesResponseType<ProblemDetails>(401), ProducesResponseType<ProblemDetails>(429)]
     public async Task<ActionResult<AdminProfile>> Login(LoginRequest request)
     {
         var admin = await sessions.SignInAsync(request);
@@ -32,12 +30,11 @@ public class AuthController : ControllerBase
         return Ok(admin);
     }
 
-    [HttpGet("session"), ProducesResponseType<AdminProfile>(200), ProducesResponseType<ProblemDetails>(401)]
+    [HttpGet("session")]
     public ActionResult<AdminProfile> Session() =>
         new AdminProfile { DisplayName = User.FindFirstValue("display_name")!, Email = User.FindFirstValue(ClaimTypes.Email)! };
 
-    [HttpPost("logout"), ProducesResponseType(204), ProducesResponseType<ProblemDetails>(400),
-     ProducesResponseType<ProblemDetails>(401)]
+    [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {
         await sessions.SignOutAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!);

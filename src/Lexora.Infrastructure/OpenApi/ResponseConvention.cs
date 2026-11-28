@@ -1,0 +1,40 @@
+using Lexora.Domain.DTOs;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
+
+namespace Lexora.Infrastructure.OpenApi;
+
+// Response documentation lives here. ApiResponseExtensions handles actual HTTP results.
+public class ResponseConvention : IApplicationModelConvention
+{
+    public void Apply(ApplicationModel application)
+    {
+        foreach (var controller in application.Controllers)
+        foreach (var action in controller.Actions)
+        {
+            var key = controller.ControllerName + "." + action.ActionName;
+            if (controller.ControllerName == "Health") continue;
+            var success = key switch
+            {
+                "Clients.Create" => new ProducesResponseTypeAttribute(typeof(ClientDetails), 201),
+                "Clients.Search" => new ProducesResponseTypeAttribute(typeof(List<ClientDetails>), 200),
+                "Dashboard.Get" => new ProducesResponseTypeAttribute(typeof(WorkspaceDashboard), 200),
+                "Auth.Csrf" => new ProducesResponseTypeAttribute(typeof(CsrfToken), 200),
+                "Auth.Login" or "Auth.Session" => new ProducesResponseTypeAttribute(typeof(AdminProfile), 200),
+                "Matters.Open" => new ProducesResponseTypeAttribute(typeof(Guid), 201),
+                "Matters.Search" => new ProducesResponseTypeAttribute(typeof(MatterPage), 200),
+                "Clients.Rename" or "Matters.Edit" or "Matters.Archive" or "Auth.Logout" => new ProducesResponseTypeAttribute(204),
+                _ => null
+            };
+            if (success is not null) action.Filters.Add(success);
+            if (key == "Auth.Csrf") continue;
+            action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 401));
+            action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 403));
+            action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ValidationProblemDetails), 400));
+            if (key is "Clients.Rename" or "Matters.Open" or "Matters.Edit" or "Matters.Archive")
+                action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
+            if (key == "Auth.Login")
+                action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 429));
+        }
+    }
+}

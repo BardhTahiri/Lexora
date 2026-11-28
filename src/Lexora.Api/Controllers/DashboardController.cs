@@ -15,8 +15,7 @@ public class DashboardController : ControllerBase
         this.dashboard = dashboard;
     }
 
-    [HttpGet, ProducesResponseType<WorkspaceDashboard>(200), ProducesResponseType<ProblemDetails>(401),
-     ProducesResponseType<ProblemDetails>(403)]
+    [HttpGet]
     public Task<WorkspaceDashboard> Get(CancellationToken cancellationToken) =>
         dashboard.GetAsync(cancellationToken);
 }

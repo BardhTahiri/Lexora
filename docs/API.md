@@ -1,5 +1,7 @@
 # Milestone 1 API
 
+Client and matter writes use `SuccessfulResponse` and `ErrorResponse` internally. The HTTP contracts below are unchanged: successful data is returned directly, 204 has no body, and errors use ProblemDetails. Swagger response declarations are centralized in `Infrastructure/OpenApi/ResponseConvention.cs`.
+
 The API and React application share an origin. The development OpenAPI document is available at [Swagger JSON](http://127.0.0.1:5080/swagger/v1/swagger.json). The [Swagger UI](http://127.0.0.1:5080/swagger/) can use the same browser cookies as the workspace.
 
 | Method | Route | Caller | Success |
