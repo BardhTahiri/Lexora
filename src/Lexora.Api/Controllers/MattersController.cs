@@ -32,6 +32,13 @@ public class MattersController : ControllerBase
         }
     }
 
+    [HttpPost("/api/matters/{id:guid}/archive"), ProducesResponseType(204), ProducesResponseType<ProblemDetails>(404)]
+    public async Task<IActionResult> Archive(Guid id, CancellationToken ct)
+    {
+        if (!await matters.ArchiveAsync(id, ct)) return NotFound();
+        return NoContent();
+    }
+
     [HttpPut("/api/matters/{id:guid}"), ProducesResponseType(204),
         ProducesResponseType<ValidationProblemDetails>(400), ProducesResponseType<ProblemDetails>(404)]
     public async Task<IActionResult> Edit(Guid id, EditMatterInput input, CancellationToken ct)

@@ -28,6 +28,7 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
         {
             m.HasOne(x => x.Client).WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Restrict);
             m.HasIndex(x => x.Reference).IsUnique();
+            m.Property(x => x.ArchivedAt).IsConcurrencyToken();
             m.HasIndex(x => new { x.OpenedAt, x.Reference });
             m.HasIndex(x => x.Deadline);
             m.Property(x => x.Reference).HasMaxLength(24);

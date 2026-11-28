@@ -46,3 +46,6 @@ A blank name or input longer than 160 characters returns 400. A missing client o
 ## Edit a matter
 
 `PUT /api/matters/{id}` accepts the opening form fields plus required `status` (open, inReview or closed). A null deadline clears it. Dates on or after the original UTC opening date are valid. Admin authentication and a CSRF token are required. Success returns 204, invalid input returns 400 and an unknown ID returns 404. Client, reference and opening date are read-only. Concurrent edits to the same field use the last committed value.
+## Archive a matter
+
+`POST /api/matters/{id}/archive` requires an Admin session and CSRF token. A successful request returns 204 and records the UTC archive time. Repeated requests return 204 and preserve the first timestamp. Unknown IDs return 404. Dashboard counts and lists exclude archived matters. Editing an archived matter returns 404. Archiving preserves the client association and matter status.

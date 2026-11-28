@@ -67,3 +67,6 @@ Admins can open a matter from the client directory and view it in Recent matters
 ### M2: edit a matter
 
 Admins can edit title, practice, summary, priority, status and deadline from matter details using the shared matter form. Rebuild and run the Compose initializer to grant the runtime role update access to these fields. The next slice is archiving matters.
+### M2: archive a matter
+
+The detail dialog offers a confirmed archive action. A nullable UTC timestamp preserves existing records and distinguishes archiving from closing a matter. The initializer applies the migration and runtime permission. The archive is read-only through the current API. Next slice: a searchable matter register.

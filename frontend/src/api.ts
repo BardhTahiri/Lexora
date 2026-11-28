@@ -31,6 +31,7 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 }
 
 export const api = {
+  archiveMatter: (id: string) => write<void>('matters/' + id + '/archive'),
   async session(signal: AbortSignal) {
     try { return await request<Admin>('auth/session', { signal }) }
     catch (e) { if (e instanceof ApiError && e.status === 401) return null; throw e }
