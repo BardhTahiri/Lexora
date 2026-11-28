@@ -30,7 +30,7 @@ public class MatterService : IMatterService
         return new MatterPage { Items = rows, HasNext = hasNext };
     }
 
-    public async Task<Guid?> OpenAsync(Guid clientId, OpenMatterInput input, CancellationToken ct)
+    public async Task<ApiResponse> OpenAsync(Guid clientId, OpenMatterInput input, CancellationToken ct)
     {
         var client = await clients.FindAsync(clientId, ct);
         if (client is null) return new ErrorResponse("The requested record was not found.", 404);
@@ -59,9 +59,15 @@ public class MatterService : IMatterService
         if (input.Deadline < DateOnly.FromDateTime(matter.OpenedAt.UtcDateTime))
             return new ErrorResponse("Deadline cannot precede the opening date (UTC).");
         matter.Edit(input.Title, input.Practice, input.Summary, input.Status!.Value, input.Priority, input.Deadline);
-        return await matters.SaveAsync(ct);
+        if (!await matters.SaveAsync(ct))
+            return new ErrorResponse("The requested record was not found.", 404);
+        return new SuccessfulResponse(statusCode: 204);
     }
 
-    public Task<bool> ArchiveAsync(Guid id, CancellationToken ct) =>
-        matters.ArchiveAsync(id, clock.GetUtcNow(), ct);
+    public async Task<ApiResponse> ArchiveAsync(Guid id, CancellationToken ct)
+    {
+        if (!await matters.ArchiveAsync(id, clock.GetUtcNow(), ct))
+            return new ErrorResponse("The requested record was not found.", 404);
+        return new SuccessfulResponse(statusCode: 204);
+    }
 }

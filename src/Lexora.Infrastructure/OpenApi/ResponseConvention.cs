@@ -22,7 +22,8 @@ public class ResponseConvention : IApplicationModelConvention
                 "Auth.Csrf" => new ProducesResponseTypeAttribute(typeof(CsrfToken), 200),
                 "Auth.Login" or "Auth.Session" => new ProducesResponseTypeAttribute(typeof(AdminProfile), 200),
                 "Matters.Open" => new ProducesResponseTypeAttribute(typeof(Guid), 201),
-                "Clients.Rename" or "Matters.Edit" or "Auth.Logout" => new ProducesResponseTypeAttribute(204),
+                "Matters.Search" => new ProducesResponseTypeAttribute(typeof(MatterPage), 200),
+                "Clients.Rename" or "Matters.Edit" or "Matters.Archive" or "Auth.Logout" => new ProducesResponseTypeAttribute(204),
                 _ => null
             };
             if (success is not null) action.Filters.Add(success);
@@ -30,7 +31,7 @@ public class ResponseConvention : IApplicationModelConvention
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 401));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 403));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ValidationProblemDetails), 400));
-            if (key is "Clients.Rename" or "Matters.Open" or "Matters.Edit")
+            if (key is "Clients.Rename" or "Matters.Open" or "Matters.Edit" or "Matters.Archive")
                 action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
             if (key == "Auth.Login")
                 action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 429));

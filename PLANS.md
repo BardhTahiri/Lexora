@@ -73,3 +73,9 @@ The detail dialog offers a confirmed archive action. A nullable UTC timestamp pr
 ### M2: searchable matter register
 
 Admins can browse non-archived matters beyond the dashboard's six recent files. The register searches title, reference and client name, filters by status, pages results and opens the existing detail dialog. Next slice: matter tasks.
+
+### Merge repair: matter response contracts
+
+Aligned matter create/edit/archive interfaces, services and thin controllers with SuccessfulResponse/ErrorResponse. Preserved search, archive idempotency and the storage concurrency result (a failed edit save returns 404). Added archive and search metadata to the central Swagger convention, plus regression assertions for missing archive targets and documented response contracts.
+
+Verified: `docker compose build app` passed with zero backend warnings/errors and a successful frontend typecheck/build; `docker compose --profile checks run --build --rm tests` passed all 25 tests; `dotnet test Lexora.slnx -c Release --no-restore --filter 'Category!=Postgres' -m:1` passed 17 tests; frontend `npm run lint` and `npm test` passed (4 tests). The CI EF snapshot command reported no model changes. Windows sandbox process restrictions required rerunning native tests with approved access. Browser E2E and hosted GitHub Actions were not rerun for this repair.
