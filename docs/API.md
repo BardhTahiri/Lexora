@@ -43,3 +43,6 @@ A blank name or input longer than 160 characters returns 400. A missing client o
 ## Open a matter
 
 `POST /api/clients/{clientId}/matters` requires an Admin session and CSRF header. Send `title` (1–160 characters), `practice` (1–64), `summary` (1–1000), optional `priority` (`normal` by default or `high`) and optional `deadline` (YYYY-MM-DD). The service assigns the reference, Open status and UTC opening time. A deadline before the UTC opening date returns 400. A missing client returns 404. Success returns 201 with the new matter ID as a JSON string.
+## Edit a matter
+
+`PUT /api/matters/{id}` accepts the opening form fields plus required `status` (open, inReview or closed). A null deadline clears it. Dates on or after the original UTC opening date are valid. Admin authentication and a CSRF token are required. Success returns 204, invalid input returns 400 and an unknown ID returns 404. Client, reference and opening date are read-only. Concurrent edits to the same field use the last committed value.

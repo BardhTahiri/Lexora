@@ -64,3 +64,6 @@ Required end-to-end workflows first. Optional command palette, real-time SignalR
 ### M2: open a matter
 
 Admins can open a matter from the client directory and view it in Recent matters. The existing domain constructor and table support creation. The Compose initializer now grants the runtime role INSERT on Matters. After updating an existing Compose installation, rebuild the app image and rerun the initializer. Next PR: edit an existing matter.
+### M2: edit a matter
+
+Admins can edit title, practice, summary, priority, status and deadline from matter details using the shared matter form. Rebuild and run the Compose initializer to grant the runtime role update access to these fields. The next slice is archiving matters.

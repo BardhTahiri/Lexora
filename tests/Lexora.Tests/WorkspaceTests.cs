@@ -60,6 +60,19 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal("Test file", matter.Title);
             Assert.Equal(MatterStatus.Open, matter.Status);
             Assert.Null(matter.Deadline);
+            var editPath = $"/api/matters/{id}";
+            var update = new EditMatterInput { Title = "Revised file", Practice = "Corporate", Summary = "Updated brief",
+                Status = MatterStatus.InReview, Priority = MatterPriority.High, Deadline = new DateOnly(2000, 1, 1) };
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.PutAsJsonAsync(editPath, update)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, editPath, update, HttpMethod.Put)).StatusCode);
+            update.Deadline = null;
+            Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, editPath, update, HttpMethod.Put)).StatusCode);
+            var revised = await db.Matters.AsNoTracking().SingleAsync(m => m.Id == id);
+            Assert.Equal(update.Title, revised.Title);
+            Assert.Equal(MatterStatus.InReview, revised.Status);
+            Assert.Equal(MatterPriority.High, revised.Priority);
+            Assert.Equal(matter.Reference, revised.Reference);
+            Assert.Equal(matter.ClientId, revised.ClientId);
         }
         finally { await db.Matters.Where(m => m.Id == id).ExecuteDeleteAsync(); }
     }
