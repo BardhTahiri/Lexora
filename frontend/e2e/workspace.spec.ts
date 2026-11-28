@@ -10,6 +10,35 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 const sizes = [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]
+for (const viewport of sizes) {
+  test(`matter tasks persist and remain accessible at ${viewport.width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Matter register', exact: true }).click()
+    await page.getByLabel('Title, reference or client').fill('Harborline lease renewal')
+    await page.getByRole('button', { name: 'Harborline lease renewal', exact: true }).click()
+    const title = 'Review draft ' + crypto.randomUUID()
+    await page.getByLabel('Task title').fill(title)
+    await page.getByLabel('Due date (optional)').fill('2030-06-18')
+    await page.getByRole('button', { name: 'Add task', exact: true }).click()
+    await expect(page.getByRole('status')).toContainText('Task added.')
+    const checkbox = page.getByRole('checkbox', { name: new RegExp(title) })
+    await checkbox.check()
+    await expect(checkbox).toBeChecked()
+    await expect(page.getByRole('status')).toContainText('Task completed.')
+    await page.getByRole('button', { name: 'Close matter details' }).click()
+    await page.reload()
+    await page.getByLabel('Title, reference or client').fill('Harborline lease renewal')
+    await page.getByRole('button', { name: 'Harborline lease renewal', exact: true }).click()
+    await expect(checkbox).toBeChecked()
+    await checkbox.uncheck()
+    await expect(page.getByRole('status')).toContainText('Task reopened.')
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])
+    expect(await page.getByRole('dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await page.getByRole('heading', { name: 'Tasks', exact: true }).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: testInfo.outputPath('tasks.png'), fullPage: true })
+  })
+}
 test('admin adds, renames and finds a persisted client', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   const name = 'Fictional Studio ' + crypto.randomUUID()

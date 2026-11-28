@@ -13,10 +13,18 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
 
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<Matter> Matters => Set<Matter>();
+    public DbSet<MatterTask> MatterTasks => Set<MatterTask>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<MatterTask>(t =>
+        {
+            t.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);
+            t.Property(x => x.Title).HasMaxLength(160);
+            t.HasIndex(x => new { x.MatterId, x.CreatedAt, x.Id });
+            t.ToTable(table => table.HasCheckConstraint("CK_MatterTask_Title", "length(btrim(\"Title\")) > 0"));
+        });
         model.Entity<AdminUser>().Property(u => u.DisplayName).HasMaxLength(120);
         model.Entity<AdminUser>().HasIndex(u => u.NormalizedEmail).IsUnique();
         model.Entity<Client>(c =>

@@ -7,6 +7,8 @@
 - [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
+Latest slice: matter tasks are implemented on `feature/matter-tasks` and ready for review. Admins can add a title/optional due date, page through tasks, complete and reopen them in matter details. Next small slice: internal matter notes. Earlier entries below are historical delivery notes.
+
 M2 is underway. The first slice adds a searchable client directory with create and rename, wired from the React workspace through the application service to PostgreSQL. Existing Compose installations should rerun the updated initializer to grant client writes. Next slice: create and edit matters using the client directory.
 M2 is underway. The client directory supports create, search and rename. Admins can now open a matter from a client's row. Existing Compose installations should rerun the updated initializer to grant the runtime role the required writes. Next slice: edit an existing matter.
 
@@ -79,3 +81,16 @@ Admins can browse non-archived matters beyond the dashboard's six recent files. 
 Aligned matter create/edit/archive interfaces, services and thin controllers with SuccessfulResponse/ErrorResponse. Preserved search, archive idempotency and the storage concurrency result (a failed edit save returns 404). Added archive and search metadata to the central Swagger convention, plus regression assertions for missing archive targets and documented response contracts.
 
 Verified: `docker compose build app` passed with zero backend warnings/errors and a successful frontend typecheck/build; `docker compose --profile checks run --build --rm tests` passed all 25 tests; `dotnet test Lexora.slnx -c Release --no-restore --filter 'Category!=Postgres' -m:1` passed 17 tests; frontend `npm run lint` and `npm test` passed (4 tests). The CI EF snapshot command reported no model changes. Windows sandbox process restrictions required rerunning native tests with approved access. Browser E2E and hosted GitHub Actions were not rerun for this repair.
+
+### M2: matter tasks
+
+Completed a small vertical slice with thin controllers, Application service/interfaces, plain Domain classes, PostgreSQL storage/migration and a responsive task section in matter details. Services return SuccessfulResponse/ErrorResponse. Archived matters reject task changes; a parent row lock serializes task writes with archive. Completion is idempotent, timestamps use server UTC, and task IDs are scoped to their matter. Session cleanup removes cached tasks. See API documentation and ADR 0004.
+
+Executed verification:
+- `docker compose --profile checks run --build --rm tests`: all 29 tests passed, zero build warnings/errors. Coverage includes persistence, CSRF/authentication, validation, cross-matter access, pagination, completion/reopening and archived writes.
+- Frontend `npm run lint`, `npm run build`, `npm test`: passed; 4 unit tests passed.
+- `npm run test:e2e` against a separate fresh Compose stack: all 10 tests passed, including task reload/completion/reopening at 375/768/1440px and axe accessibility checks. Screenshots inspected at all three widths. The original demo had changed seed records, so its initial browser run could not find the expected fixture. Browser testing also exposed delayed checkbox feedback, now fixed.
+- EF `migrations has-pending-model-changes`: no drift. Fresh migration/seed and existing-database upgrade/startup both passed. Temporary browser-test stack removed; normal Compose app refreshed.
+- `git diff --check`: passed. Hosted GitHub checks await an authorized push.
+
+Limits: task title/date editing, deletion, assignees and reminders are outside this slice. Lists use offset pagination, so concurrent inserts can shift pages. The archive/write locking design has not had a dedicated concurrent-load test. Existing Compose installations must rebuild and run the initializer to apply the task migration and runtime grants (`docker compose up --build --wait app`). No commit, push, merge or deployment performed.

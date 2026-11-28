@@ -113,6 +113,39 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Lexora.Domain.Matters.MatterTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("MatterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatterId", "CreatedAt", "Id");
+
+                    b.ToTable("MatterTasks", t =>
+                        {
+                            t.HasCheckConstraint("CK_MatterTask_Title", "length(btrim(\"Title\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("Lexora.Infrastructure.Persistence.AdminUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -323,6 +356,15 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("Lexora.Domain.Matters.MatterTask", b =>
+                {
+                    b.HasOne("Lexora.Domain.Matters.Matter", null)
+                        .WithMany()
+                        .HasForeignKey("MatterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
