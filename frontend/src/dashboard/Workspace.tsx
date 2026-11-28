@@ -4,11 +4,14 @@ import { CalendarDays, ChevronRight, FolderClosed, LayoutDashboard, LogOut, Pane
 import { api, ApiError, type Admin } from '../api'
 import { Brand } from '../components/Brand'
 import { Overview } from './Overview'
+import { Clients } from '../clients/Clients'
+import { Users } from 'lucide-react'
 
 const links = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'matters', label: 'Recent matters', icon: FolderClosed },
   { id: 'deadlines', label: 'Deadlines', icon: CalendarDays },
+  { id: 'clients', label: 'Clients', icon: Users },
 ]
 function subscribe(callback: () => void) {
   window.addEventListener('hashchange', callback)
@@ -20,7 +23,10 @@ export function Workspace({ admin, onLogout }: { admin: Admin; onLogout: () => v
   const logout = useMutation({ mutationFn: api.logout, onSuccess: onLogout,
     onError: error => { if (error instanceof ApiError && error.status === 401) onLogout() } })
   return <div className="workspace">
-    <a href="#main" className="skip">Skip to workspace</a>
+    <a href="#main" className="skip" onClick={event => {
+      event.preventDefault()
+      document.getElementById('main')?.focus()
+    }}>Skip to workspace</a>
     <aside className="sidebar">
       <Brand />
       <div className="nav-title">Workspace</div>
@@ -34,7 +40,8 @@ export function Workspace({ admin, onLogout }: { admin: Admin; onLogout: () => v
       {logout.isError && <p className="error" role="alert">Couldn’t sign out. Try again.</p>}
     </aside>
     <div className="workspace-body"><header className="topbar"><PanelsTopLeft size={16} aria-hidden="true" /><span>Workspace</span><ChevronRight size={13} aria-hidden="true" /><b>{links.find(item => item.id === hash)?.label ?? 'Overview'}</b></header>
-      <main id="main" tabIndex={-1} className="main"><Overview admin={admin} /></main>
+      <main id="main" tabIndex={-1} className="main">{hash === 'clients'
+        ? <Clients onExpired={onLogout} /> : <Overview admin={admin} />}</main>
     </div>
   </div>
 }

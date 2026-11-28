@@ -30,3 +30,6 @@ Plain mutable DTO classes are easy to inspect and explain. They do not provide r
 Routes, JSON field names, cookie settings, CSRF enforcement, authorization, rate limiting, migration IDs, database mappings and seed behavior are preserved. No new migration is required. Existing databases need only the updated application.
 
 Application unit tests cover invalid login input, email normalization without changing passwords, the Admin role requirement, logout validation, UTC date selection, dashboard limits and cancellation propagation. PostgreSQL/HTTP tests cover fresh migration, repeated seeding, authentication and cross-session logout, CSRF, role denial, Swagger, database constraints and date boundaries.
+## Applying the layout to client records
+
+ClientsController delegates to ClientService through constructor injection. The service uses the same Client name rule for creation and renaming. ClientStore owns the EF query and write operations. Each save updates one client and commits atomically. Matters reference the stable client ID, so renaming requires a single row update. The Compose runtime role receives insert access to the client ID and name and update access to the name through the initializer.

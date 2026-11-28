@@ -25,13 +25,42 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
     private HttpClient Client() => fixture.App.CreateClient(new WebApplicationFactoryClientOptions
         { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
 
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object? body = null)
+    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object? body = null, HttpMethod? method = null)
     {
         var csrf = await client.GetFromJsonAsync<CsrfToken>("/api/auth/csrf");
-        using var request = new HttpRequestMessage(HttpMethod.Post, path);
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Post, path);
         request.Headers.Add("X-CSRF-Token", csrf!.Token);
         if (body is not null) request.Content = JsonContent.Create(body);
         return await client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task Client_directory_persists_edits_and_checks_input_and_csrf()
+    {
+        using var http = Client();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/api/clients")).StatusCode);
+        var login = await PostAsync(http, "/api/auth/login", new { email = DemoInitializer.Email, password = fixture.Password });
+        login.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, "/api/clients", new { name = " " })).StatusCode);
+        var response = await PostAsync(http, "/api/clients", new { name = " Temporary Studio " });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = (await response.Content.ReadFromJsonAsync<ClientDetails>())!;
+        try
+        {
+            Assert.Equal("Temporary Studio", created.Name);
+            var path = "/api/clients/" + created.Id;
+            var edit = new { name = "Updated Studio" };
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.PutAsJsonAsync(path, edit)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, path, edit, HttpMethod.Put)).StatusCode);
+            var matches = await http.GetFromJsonAsync<List<ClientDetails>>("/api/clients?search=UPDATED");
+            Assert.Equal(created.Id, Assert.Single(matches!).Id);
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, "/api/clients/" + Guid.NewGuid(), edit, HttpMethod.Put)).StatusCode);
+        }
+        finally
+        {
+            using var scope = fixture.App.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<WorkspaceDb>().Clients.Where(c => c.Id == created.Id).ExecuteDeleteAsync();
+        }
     }
 
     [Fact]

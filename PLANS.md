@@ -7,6 +7,10 @@
 - [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
+M2 is underway. The first slice adds a searchable client directory with create and rename, wired from the React workspace through the application service to PostgreSQL. Existing Compose installations should rerun the updated initializer to grant client writes. Next slice: create and edit matters using the client directory.
+
+Client slice verification: Release build passed with zero warnings. All 18 .NET tests passed against temporary PostgreSQL 17. Frontend production build and lint passed. All six Playwright tests passed against the native API, including persisted client edits and dashboard layout at 375, 768 and 1440 pixels. Compose runtime permissions were updated in the initializer; the Compose stack was not exercised in this run.
+
 Milestone 1 is complete and awaiting review. The running workspace supports Admin sign-in, a persisted matter dashboard, read-only matter details, upcoming deadlines and sign-out. The seed contains five fictional clients and six matters. See [setup and review instructions](README.md), [API contracts](docs/API.md) and [ADR 0001](docs/decisions/0001-workspace-foundation.md).
 
 ### Verification on 27 November 2026
