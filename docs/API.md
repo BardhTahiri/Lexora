@@ -40,3 +40,6 @@ All three endpoints require the Admin session. POST and PUT also require a fresh
 | PUT /api/clients/{id} | JSON object with `name` | 204 after saving the name |
 
 A blank name or input longer than 160 characters returns 400. A missing client on edit returns 404. IDs identify clients even when names match. Concurrent renames use the last committed value.
+## Open a matter
+
+`POST /api/clients/{clientId}/matters` requires an Admin session and CSRF header. Send `title` (1–160 characters), `practice` (1–64), `summary` (1–1000), optional `priority` (`normal` by default or `high`) and optional `deadline` (YYYY-MM-DD). The service assigns the reference, Open status and UTC opening time. A deadline before the UTC opening date returns 400. A missing client returns 404. Success returns 201 with the new matter ID as a JSON string.
