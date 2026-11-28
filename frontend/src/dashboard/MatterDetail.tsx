@@ -1,14 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { OpenMatter } from '../matters/OpenMatter'
 import { X } from 'lucide-react'
-import type { Matter } from '../api'
+import { api, ApiError, type Matter } from '../api'
 import { formatDate, statusLabels } from '../format'
 
 export function MatterDetail({ matter, onClose }: { matter: Matter; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [editing, setEditing] = useState(false)
   const cache = useQueryClient()
+  const [confirmArchive, setConfirmArchive] = useState(false)
+  const archive = useMutation({
+    mutationFn: () => api.archiveMatter(matter.id),
+    onSuccess: async () => {
+      await Promise.all(['dashboard', 'matters'].map(key => cache.invalidateQueries({ queryKey: [key] })))
+      close()
+    },
+    onError: error => {
+      if (error instanceof ApiError && error.status === 401)
+        void cache.invalidateQueries({ queryKey: ['session'] })
+    },
+  })
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
@@ -34,7 +46,17 @@ export function MatterDetail({ matter, onClose }: { matter: Matter; onClose: () 
         Opened: formatDate(matter.openedAt, { dateStyle: 'medium' }),
         Deadline: matter.deadline ? formatDate(matter.deadline, { dateStyle: 'medium' }) : 'No deadline',
       }).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
-      <button className="secondary" onClick={() => setEditing(true)}>Edit matter</button></>}
+      {confirmArchive ? <div>
+        <p>Archive this matter? Its record is kept and it will disappear from the dashboard and deadlines.</p>
+        <button className="secondary" disabled={archive.isPending} onClick={() => archive.mutate()}>
+          {archive.isPending ? 'Archiving…' : 'Confirm archive'}
+        </button>
+        <button className="secondary" disabled={archive.isPending} onClick={() => { archive.reset(); setConfirmArchive(false) }}>Cancel</button>
+        {archive.isError && <p role="alert">Couldn’t archive this matter. Please try again.</p>}
+      </div> : <div>
+        <button className="secondary" onClick={() => setEditing(true)}>Edit matter</button>
+        <button className="secondary" onClick={() => setConfirmArchive(true)}>Archive matter</button>
+      </div>}</>}
     </div>
   </dialog>
 }

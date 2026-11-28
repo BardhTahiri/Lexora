@@ -38,6 +38,7 @@ public class Matter
     }
 
     public Guid Id { get; private set; } = Guid.NewGuid();
+    public DateTimeOffset? ArchivedAt { get; private set; }
     public Guid ClientId { get; private set; }
     public Client Client { get; private set; } = null!;
     public string Reference { get; private set; } = null!;

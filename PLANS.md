@@ -67,8 +67,9 @@ Admins can open a matter from the client directory and view it in Recent matters
 ### M2: edit a matter
 
 Admins can edit title, practice, summary, priority, status and deadline from matter details using the shared matter form. Rebuild and run the Compose initializer to grant the runtime role update access to these fields. The next slice is archiving matters.
-### Shared API responses
+### M2: archive a matter
 
-Client and matter writes now return plain SuccessfulResponse or ErrorResponse objects from Domain/ApiResponse. A shared infrastructure extension produces HTTP responses, and ResponseConvention centralizes Swagger metadata. No response service or DI registration is needed. Controllers retain route attributes and delegate writes. Authentication and read-only queries keep their existing typed contracts.
+The detail dialog offers a confirmed archive action. A nullable UTC timestamp preserves existing records and distinguishes archiving from closing a matter. The initializer applies the migration and runtime permission. The archive is read-only through the current API. Next slice: a searchable matter register.
+### M2: searchable matter register
 
-Verification: `docker compose --profile checks run --build --rm tests` passed all 24 tests, including PostgreSQL persistence, HTTP validation/authentication and Swagger contract checks. Release build passed with zero warnings/errors. `git diff --check` passed. No frontend code changed; browser tests were not rerun. See ADR 0003 for the response mapping and payload typing trade-off.
+Admins can browse non-archived matters beyond the dashboard's six recent files. The register searches title, reference and client name, filters by status, pages results and opens the existing detail dialog. Next slice: matter tasks.

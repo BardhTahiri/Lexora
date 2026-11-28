@@ -19,7 +19,18 @@ public class MatterService : IMatterService
         this.clock = clock;
     }
 
-    public async Task<ApiResponse> OpenAsync(Guid clientId, OpenMatterInput input, CancellationToken ct)
+    public async Task<MatterPage> SearchAsync(MatterSearch query, CancellationToken ct)
+    {
+        const int size = 25;
+        Validator.ValidateObject(query, new ValidationContext(query), true);
+        var rows = await matters.SearchAsync(query.Search?.Trim() ?? "", query.Status,
+            (query.Page - 1) * size, size + 1, ct);
+        bool hasNext = rows.Count > size;
+        if (hasNext) rows.RemoveAt(size);
+        return new MatterPage { Items = rows, HasNext = hasNext };
+    }
+
+    public async Task<Guid?> OpenAsync(Guid clientId, OpenMatterInput input, CancellationToken ct)
     {
         var client = await clients.FindAsync(clientId, ct);
         if (client is null) return new ErrorResponse("The requested record was not found.", 404);
@@ -48,7 +59,9 @@ public class MatterService : IMatterService
         if (input.Deadline < DateOnly.FromDateTime(matter.OpenedAt.UtcDateTime))
             return new ErrorResponse("Deadline cannot precede the opening date (UTC).");
         matter.Edit(input.Title, input.Practice, input.Summary, input.Status!.Value, input.Priority, input.Deadline);
-        await matters.SaveAsync(ct);
-        return new SuccessfulResponse(statusCode: 204);
+        return await matters.SaveAsync(ct);
     }
+
+    public Task<bool> ArchiveAsync(Guid id, CancellationToken ct) =>
+        matters.ArchiveAsync(id, clock.GetUtcNow(), ct);
 }

@@ -126,6 +126,7 @@ public static class WorkspaceHosting
             GRANT UPDATE ON "AspNetUsers" TO lexora_app;
             GRANT INSERT ("Id", "Name"), UPDATE ("Name") ON "Clients" TO lexora_app;
             GRANT INSERT ON "Matters" TO lexora_app;
+            GRANT UPDATE ("ArchivedAt") ON "Matters" TO lexora_app;
             GRANT UPDATE ("Title", "Practice", "Summary", "Status", "Priority", "Deadline") ON "Matters" TO lexora_app;
             """);
         }

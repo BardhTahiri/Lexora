@@ -15,11 +15,47 @@ public class MattersController : ControllerBase
         this.matters = matters;
     }
 
-    [HttpPost]
-    public async Task<IActionResult> Open(Guid clientId, OpenMatterInput input, CancellationToken ct) =>
-        (await matters.OpenAsync(clientId, input, ct)).ToActionResult();
+    [HttpGet("/api/matters"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<MatterPage> Search([FromQuery] MatterSearch query, CancellationToken ct) =>
+        matters.SearchAsync(query, ct);
 
-    [HttpPut("/api/matters/{id:guid}")]
-    public async Task<IActionResult> Edit(Guid id, EditMatterInput input, CancellationToken ct) =>
-        (await matters.EditAsync(id, input, ct)).ToActionResult();
+    [HttpPost, ProducesResponseType<Guid>(201), ProducesResponseType<ValidationProblemDetails>(400),
+        ProducesResponseType<ProblemDetails>(404)]
+    public async Task<IActionResult> Open(Guid clientId, OpenMatterInput input, CancellationToken ct)
+    {
+        try
+        {
+            var id = await matters.OpenAsync(clientId, input, ct);
+            if (id is null) return NotFound();
+            return StatusCode(201, id.Value);
+        }
+        catch (ValidationException error)
+        {
+            ModelState.AddModelError(nameof(input.Deadline), error.Message);
+            return ValidationProblem(ModelState);
+        }
+    }
+
+    [HttpPost("/api/matters/{id:guid}/archive"), ProducesResponseType(204), ProducesResponseType<ProblemDetails>(404)]
+    public async Task<IActionResult> Archive(Guid id, CancellationToken ct)
+    {
+        if (!await matters.ArchiveAsync(id, ct)) return NotFound();
+        return NoContent();
+    }
+
+    [HttpPut("/api/matters/{id:guid}"), ProducesResponseType(204),
+        ProducesResponseType<ValidationProblemDetails>(400), ProducesResponseType<ProblemDetails>(404)]
+    public async Task<IActionResult> Edit(Guid id, EditMatterInput input, CancellationToken ct)
+    {
+        try
+        {
+            if (!await matters.EditAsync(id, input, ct)) return NotFound();
+            return NoContent();
+        }
+        catch (ValidationException error)
+        {
+            ModelState.AddModelError(string.Empty, error.Message);
+            return ValidationProblem(ModelState);
+        }
+    }
 }
