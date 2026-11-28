@@ -13,7 +13,7 @@ export function MatterDetail({ matter, onClose }: { matter: Matter; onClose: () 
   const archive = useMutation({
     mutationFn: () => api.archiveMatter(matter.id),
     onSuccess: async () => {
-      await cache.invalidateQueries({ queryKey: ['dashboard'] })
+      await Promise.all(['dashboard', 'matters'].map(key => cache.invalidateQueries({ queryKey: [key] })))
       close()
     },
     onError: error => {

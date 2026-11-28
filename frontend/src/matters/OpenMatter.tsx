@@ -12,7 +12,7 @@ export function OpenMatter({ client, matter, onCancel, onExpired }: Props) {
       else await api.openMatter(client.id, input)
     },
     onSuccess: async () => {
-      await cache.invalidateQueries({ queryKey: ['dashboard'] })
+      await Promise.all(['dashboard', 'matters'].map(key => cache.invalidateQueries({ queryKey: [key] })))
       if (matter) onCancel()
       else window.location.hash = 'overview'
     },

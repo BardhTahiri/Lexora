@@ -49,3 +49,6 @@ A blank name or input longer than 160 characters returns 400. A missing client o
 ## Archive a matter
 
 `POST /api/matters/{id}/archive` requires an Admin session and CSRF token. A successful request returns 204 and records the UTC archive time. Repeated requests return 204 and preserve the first timestamp. Unknown IDs return 404. Dashboard counts and lists exclude archived matters. Editing an archived matter returns 404. Archiving preserves the client association and matter status.
+## Matter register
+
+`GET /api/matters` requires an Admin session. Optional query parameters are `search` (up to 160 characters, literal case-insensitive substring of title, reference or client name), `status` (open, inReview or closed) and `page` (starts at 1). Filters combine. The response contains `items` with up to 25 dashboard-format matter summaries and `hasNext`. Results exclude archived matters and sort newest first, then by reference.

@@ -5,6 +5,7 @@ import { api, ApiError, type Admin } from '../api'
 import { Brand } from '../components/Brand'
 import { Overview } from './Overview'
 import { Clients } from '../clients/Clients'
+import { MatterRegister } from '../matters/MatterRegister'
 import { Users } from 'lucide-react'
 
 const links = [
@@ -12,6 +13,7 @@ const links = [
   { id: 'matters', label: 'Recent matters', icon: FolderClosed },
   { id: 'deadlines', label: 'Deadlines', icon: CalendarDays },
   { id: 'clients', label: 'Clients', icon: Users },
+  { id: 'register', label: 'Matter register', icon: FolderClosed },
 ]
 function subscribe(callback: () => void) {
   window.addEventListener('hashchange', callback)
@@ -41,7 +43,7 @@ export function Workspace({ admin, onLogout }: { admin: Admin; onLogout: () => v
     </aside>
     <div className="workspace-body"><header className="topbar"><PanelsTopLeft size={16} aria-hidden="true" /><span>Workspace</span><ChevronRight size={13} aria-hidden="true" /><b>{links.find(item => item.id === hash)?.label ?? 'Overview'}</b></header>
       <main id="main" tabIndex={-1} className="main">{hash === 'clients'
-        ? <Clients onExpired={onLogout} /> : <Overview admin={admin} />}</main>
+        ? <Clients onExpired={onLogout} /> : hash === 'register' ? <MatterRegister /> : <Overview admin={admin} />}</main>
     </div>
   </div>
 }

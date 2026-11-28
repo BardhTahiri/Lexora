@@ -31,6 +31,11 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 }
 
 export const api = {
+  matters: (search: string, status: string, page: number, signal: AbortSignal) => {
+    const params = new URLSearchParams({ search, page: String(page) })
+    if (status) params.set('status', status)
+    return request<{ items: Matter[]; hasNext: boolean }>('matters?' + params, { signal })
+  },
   archiveMatter: (id: string) => write<void>('matters/' + id + '/archive'),
   async session(signal: AbortSignal) {
     try { return await request<Admin>('auth/session', { signal }) }

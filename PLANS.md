@@ -70,3 +70,6 @@ Admins can edit title, practice, summary, priority, status and deadline from mat
 ### M2: archive a matter
 
 The detail dialog offers a confirmed archive action. A nullable UTC timestamp preserves existing records and distinguishes archiving from closing a matter. The initializer applies the migration and runtime permission. The archive is read-only through the current API. Next slice: a searchable matter register.
+### M2: searchable matter register
+
+Admins can browse non-archived matters beyond the dashboard's six recent files. The register searches title, reference and client name, filters by status, pages results and opens the existing detail dialog. Next slice: matter tasks.

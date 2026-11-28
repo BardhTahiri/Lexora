@@ -74,10 +74,21 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(matter.Reference, revised.Reference);
             Assert.Equal(matter.ClientId, revised.ClientId);
             var archivePath = editPath + "/archive";
+            var search = "/api/matters?search=REVISED&status=InReview";
+            var matches = await http.GetStreamAsync(search);
+            using (var result = await System.Text.Json.JsonDocument.ParseAsync(matches))
+            {
+                var item = Assert.Single(result.RootElement.GetProperty("items").EnumerateArray());
+                Assert.Equal(id, item.GetProperty("id").GetGuid());
+                Assert.False(result.RootElement.GetProperty("hasNext").GetBoolean());
+            }
+            Assert.DoesNotContain(id.ToString(), await http.GetStringAsync("/api/matters?search=revised&status=Closed"));
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync("/api/matters?page=0")).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync(archivePath, null)).StatusCode);
             Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, archivePath)).StatusCode);
             var archived = await db.Matters.AsNoTracking().SingleAsync(m => m.Id == id);
             Assert.NotNull(archived.ArchivedAt);
+            Assert.DoesNotContain(id.ToString(), await http.GetStringAsync(search));
             Assert.Equal(revised.Status, archived.Status);
             Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, archivePath)).StatusCode);
             Assert.Equal(archived.ArchivedAt, await db.Matters.Where(m => m.Id == id).Select(m => m.ArchivedAt).SingleAsync());
@@ -86,6 +97,35 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.DoesNotContain(id.ToString(), dashboard);
         }
         finally { await db.Matters.Where(m => m.Id == id).ExecuteDeleteAsync(); }
+    }
+
+    [Fact]
+    public async Task Register_pages_matching_client_matters_in_stable_order()
+    {
+        using var http = Client();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/api/matters")).StatusCode);
+        (await PostAsync(http, "/api/auth/login", new { email = DemoInitializer.Email, password = fixture.Password })).EnsureSuccessStatusCode();
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkspaceDb>();
+        var client = new Client("Pagination Studio");
+        for (var i = 0; i < 26; i++)
+            db.Matters.Add(new Matter(client, $"PAGE-{i:D2}", "Lease", "Property", "Review",
+                MatterStatus.Open, MatterPriority.Normal, WorkspaceFixture.SeedDate, null));
+        await db.SaveChangesAsync();
+        try
+        {
+            using var first = System.Text.Json.JsonDocument.Parse(await http.GetStringAsync("/api/matters?search=pagination"));
+            Assert.True(first.RootElement.GetProperty("hasNext").GetBoolean());
+            Assert.Equal(25, first.RootElement.GetProperty("items").GetArrayLength());
+            using var last = System.Text.Json.JsonDocument.Parse(await http.GetStringAsync("/api/matters?search=page-&page=2"));
+            Assert.False(last.RootElement.GetProperty("hasNext").GetBoolean());
+            Assert.Equal("PAGE-25", Assert.Single(last.RootElement.GetProperty("items").EnumerateArray()).GetProperty("reference").GetString());
+        }
+        finally
+        {
+            await db.Matters.Where(m => m.ClientId == client.Id).ExecuteDeleteAsync();
+            await db.Clients.Where(c => c.Id == client.Id).ExecuteDeleteAsync();
+        }
     }
 
     [Fact]

@@ -15,6 +15,10 @@ public class MattersController : ControllerBase
         this.matters = matters;
     }
 
+    [HttpGet("/api/matters"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<MatterPage> Search([FromQuery] MatterSearch query, CancellationToken ct) =>
+        matters.SearchAsync(query, ct);
+
     [HttpPost, ProducesResponseType<Guid>(201), ProducesResponseType<ValidationProblemDetails>(400),
         ProducesResponseType<ProblemDetails>(404)]
     public async Task<IActionResult> Open(Guid clientId, OpenMatterInput input, CancellationToken ct)
