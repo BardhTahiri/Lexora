@@ -31,4 +31,20 @@ public class MattersController : ControllerBase
             return ValidationProblem(ModelState);
         }
     }
+
+    [HttpPut("/api/matters/{id:guid}"), ProducesResponseType(204),
+        ProducesResponseType<ValidationProblemDetails>(400), ProducesResponseType<ProblemDetails>(404)]
+    public async Task<IActionResult> Edit(Guid id, EditMatterInput input, CancellationToken ct)
+    {
+        try
+        {
+            if (!await matters.EditAsync(id, input, ct)) return NotFound();
+            return NoContent();
+        }
+        catch (ValidationException error)
+        {
+            ModelState.AddModelError(string.Empty, error.Message);
+            return ValidationProblem(ModelState);
+        }
+    }
 }

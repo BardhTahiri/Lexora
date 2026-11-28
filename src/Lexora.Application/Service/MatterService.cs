@@ -33,4 +33,16 @@ public class MatterService : IMatterService
         await matters.AddAsync(matter, ct);
         return matter.Id;
     }
+
+    public async Task<bool> EditAsync(Guid id, EditMatterInput input, CancellationToken ct)
+    {
+        var matter = await matters.FindAsync(id, ct);
+        if (matter is null) return false;
+        Validator.ValidateObject(input, new ValidationContext(input), true);
+        if (input.Deadline < DateOnly.FromDateTime(matter.OpenedAt.UtcDateTime))
+            throw new ValidationException("Deadline cannot precede the opening date (UTC).");
+        matter.Edit(input.Title, input.Practice, input.Summary, input.Status!.Value, input.Priority, input.Deadline);
+        await matters.SaveAsync(ct);
+        return true;
+    }
 }

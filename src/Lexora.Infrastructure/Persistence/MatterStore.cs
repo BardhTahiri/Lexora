@@ -1,5 +1,6 @@
 using Lexora.Application.Interfaces;
 using Lexora.Domain.Matters;
+using Microsoft.EntityFrameworkCore;
 
 namespace Lexora.Infrastructure.Persistence;
 
@@ -17,4 +18,9 @@ public class MatterStore : IMatterStore
         db.Matters.Add(matter);
         await db.SaveChangesAsync(ct);
     }
+
+    public Task<Matter?> FindAsync(Guid id, CancellationToken ct) =>
+        db.Matters.SingleOrDefaultAsync(m => m.Id == id, ct);
+
+    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
 }

@@ -41,6 +41,7 @@ export const api = {
     request<ClientDetails[]>('clients?' + new URLSearchParams({ search, page: String(page) }), { signal }),
   createClient: (name: string) => write<ClientDetails>('clients', { name }),
   openMatter: (clientId: string, input: OpenMatterInput) => write<string>('clients/' + clientId + '/matters', input),
+  editMatter: (id: string, input: OpenMatterInput & Pick<Matter, 'status'>) => write<void>('matters/' + id, input, 'PUT'),
   renameClient: (id: string, name: string) => write<void>('clients/' + id, { name }, 'PUT'),
   dashboard: (signal: AbortSignal) => request<Dashboard>('dashboard', { signal }),
 }

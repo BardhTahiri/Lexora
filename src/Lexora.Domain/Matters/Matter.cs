@@ -14,16 +14,26 @@ public class Matter
         Client = client;
         ClientId = client.Id;
         Reference = Required(reference, 24);
-        Title = Required(title, 160);
-        Practice = Required(practice, 64);
-        Summary = Required(summary, 1000);
-        if (!Enum.IsDefined(status) || !Enum.IsDefined(priority))
-            throw new ArgumentException("Unknown matter status or priority.");
-        Status = status;
-        Priority = priority;
         OpenedAt = openedAt.ToUniversalTime();
+        Edit(title, practice, summary, status, priority, deadline);
+    }
+
+    public void Edit(string title, string practice, string summary, MatterStatus status,
+        MatterPriority priority, DateOnly? deadline)
+    {
         if (deadline < DateOnly.FromDateTime(OpenedAt.UtcDateTime))
             throw new ArgumentException("A deadline cannot precede opening.", nameof(deadline));
+        if (!Enum.IsDefined(status) || !Enum.IsDefined(priority))
+            throw new ArgumentException("Unknown matter status or priority.");
+        // Validate all fields before changing the tracked entity.
+        title = Required(title, 160);
+        practice = Required(practice, 64);
+        summary = Required(summary, 1000);
+        Title = title;
+        Practice = practice;
+        Summary = summary;
+        Status = status;
+        Priority = priority;
         Deadline = deadline;
     }
 
