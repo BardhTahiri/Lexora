@@ -20,7 +20,19 @@ public class MatterStore : IMatterStore
     }
 
     public Task<Matter?> FindAsync(Guid id, CancellationToken ct) =>
-        db.Matters.SingleOrDefaultAsync(m => m.Id == id, ct);
+        db.Matters.SingleOrDefaultAsync(m => m.Id == id && m.ArchivedAt == null, ct);
 
-    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+    public async Task<bool> SaveAsync(CancellationToken ct)
+    {
+        try { await db.SaveChangesAsync(ct); return true; }
+        catch (DbUpdateConcurrencyException) { return false; }
+    }
+
+    public async Task<bool> ArchiveAsync(Guid id, DateTimeOffset now, CancellationToken ct)
+    {
+        var matter = db.Matters.Where(m => m.Id == id);
+        var changed = await matter.Where(m => m.ArchivedAt == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(m => m.ArchivedAt, now), ct);
+        return changed == 1 || await matter.AnyAsync(ct);
+    }
 }

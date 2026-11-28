@@ -42,7 +42,9 @@ public class MatterService : IMatterService
         if (input.Deadline < DateOnly.FromDateTime(matter.OpenedAt.UtcDateTime))
             throw new ValidationException("Deadline cannot precede the opening date (UTC).");
         matter.Edit(input.Title, input.Practice, input.Summary, input.Status!.Value, input.Priority, input.Deadline);
-        await matters.SaveAsync(ct);
-        return true;
+        return await matters.SaveAsync(ct);
     }
+
+    public Task<bool> ArchiveAsync(Guid id, CancellationToken ct) =>
+        matters.ArchiveAsync(id, clock.GetUtcNow(), ct);
 }

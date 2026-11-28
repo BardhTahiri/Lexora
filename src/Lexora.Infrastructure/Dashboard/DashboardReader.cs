@@ -28,7 +28,7 @@ public class DashboardReader : IDashboardStore
     {
         // Execute the service's query rules in SQL, using one consistent database snapshot.
         await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        var matters = db.Matters.AsNoTracking();
+        var matters = db.Matters.AsNoTracking().Where(m => m.ArchivedAt == null);
         var active = matters.Where(m => m.Status != query.ExcludedStatus);
         var upcoming = active.Where(m => m.Deadline >= query.Today);
         var result = new WorkspaceDashboard

@@ -73,6 +73,17 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(MatterPriority.High, revised.Priority);
             Assert.Equal(matter.Reference, revised.Reference);
             Assert.Equal(matter.ClientId, revised.ClientId);
+            var archivePath = editPath + "/archive";
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync(archivePath, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, archivePath)).StatusCode);
+            var archived = await db.Matters.AsNoTracking().SingleAsync(m => m.Id == id);
+            Assert.NotNull(archived.ArchivedAt);
+            Assert.Equal(revised.Status, archived.Status);
+            Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, archivePath)).StatusCode);
+            Assert.Equal(archived.ArchivedAt, await db.Matters.Where(m => m.Id == id).Select(m => m.ArchivedAt).SingleAsync());
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, editPath, update, HttpMethod.Put)).StatusCode);
+            var dashboard = await http.GetStringAsync("/api/dashboard");
+            Assert.DoesNotContain(id.ToString(), dashboard);
         }
         finally { await db.Matters.Where(m => m.Id == id).ExecuteDeleteAsync(); }
     }
