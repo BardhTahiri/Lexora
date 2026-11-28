@@ -18,6 +18,17 @@ public class MatterService : IMatterService
         this.clock = clock;
     }
 
+    public async Task<MatterPage> SearchAsync(MatterSearch query, CancellationToken ct)
+    {
+        const int size = 25;
+        Validator.ValidateObject(query, new ValidationContext(query), true);
+        var rows = await matters.SearchAsync(query.Search?.Trim() ?? "", query.Status,
+            (query.Page - 1) * size, size + 1, ct);
+        bool hasNext = rows.Count > size;
+        if (hasNext) rows.RemoveAt(size);
+        return new MatterPage { Items = rows, HasNext = hasNext };
+    }
+
     public async Task<Guid?> OpenAsync(Guid clientId, OpenMatterInput input, CancellationToken ct)
     {
         var client = await clients.FindAsync(clientId, ct);

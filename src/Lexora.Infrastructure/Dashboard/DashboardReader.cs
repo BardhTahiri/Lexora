@@ -17,7 +17,7 @@ public class DashboardReader : IDashboardStore
         this.db = db;
     }
 
-    private static readonly Expression<Func<Matter, MatterSummary>> Summary = m => new MatterSummary
+    internal static readonly Expression<Func<Matter, MatterSummary>> Summary = m => new MatterSummary
     {
         Id = m.Id, Reference = m.Reference, Title = m.Title, Client = m.Client.Name,
         Practice = m.Practice, Summary = m.Summary, Status = m.Status, Priority = m.Priority,

@@ -24,7 +24,7 @@ export function Clients({ onExpired }: { onExpired: () => void }) {
       setMessage(editing ? 'Client name updated.' : 'Client added.')
       setEditing(null)
       setName('')
-      await Promise.all(['clients', 'dashboard'].map(key => cache.invalidateQueries({ queryKey: [key] })))
+      await Promise.all(['clients', 'dashboard', 'matters'].map(key => cache.invalidateQueries({ queryKey: [key] })))
     },
     onError: error => { if (error instanceof ApiError && error.status === 401) onExpired() },
   })
