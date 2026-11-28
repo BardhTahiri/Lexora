@@ -8,6 +8,7 @@
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
 M2 is underway. The first slice adds a searchable client directory with create and rename, wired from the React workspace through the application service to PostgreSQL. Existing Compose installations should rerun the updated initializer to grant client writes. Next slice: create and edit matters using the client directory.
+M2 is underway. The client directory supports create, search and rename. Admins can now open a matter from a client's row. Existing Compose installations should rerun the updated initializer to grant the runtime role the required writes. Next slice: edit an existing matter.
 
 Client slice verification: Release build passed with zero warnings. All 18 .NET tests passed against temporary PostgreSQL 17. Frontend production build and lint passed. All six Playwright tests passed against the native API, including persisted client edits and dashboard layout at 375, 768 and 1440 pixels. Compose runtime permissions were updated in the initializer; the Compose stack was not exercised in this run.
 
@@ -60,3 +61,6 @@ Windows sandbox restrictions initially blocked frontend workers, .NET formatting
 CI now splits CodeQL, Unit Tests and Lexora Project Checks across pushes and pull requests. A push to main also builds the runtime image and retains it as a workflow artifact for seven days. Deployment awaits a hosting decision.
 
 Required end-to-end workflows first. Optional command palette, real-time SignalR, calendar and AI only if everything mandatory passes (prefer skipping AI).
+### M2: open a matter
+
+Admins can open a matter from the client directory and view it in Recent matters. The existing domain constructor and table support creation. The Compose initializer now grants the runtime role INSERT on Matters. After updating an existing Compose installation, rebuild the app image and rerun the initializer. Next PR: edit an existing matter.

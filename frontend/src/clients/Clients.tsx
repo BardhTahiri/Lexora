@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, type ClientDetails } from '../api'
 import { Feedback } from '../components/Feedback'
+import { OpenMatter } from '../matters/OpenMatter'
 
 export function Clients({ onExpired }: { onExpired: () => void }) {
   const cache = useQueryClient()
@@ -11,6 +12,7 @@ export function Clients({ onExpired }: { onExpired: () => void }) {
   const [editing, setEditing] = useState<ClientDetails | null>(null)
   const [name, setName] = useState('')
   const [message, setMessage] = useState('')
+  const [matterClient, setMatterClient] = useState<ClientDetails | null>(null)
   const clients = useQuery({ queryKey: ['clients', search, page],
     queryFn: ({ signal }) => api.clients(search, page, signal) })
   const save = useMutation({
@@ -33,6 +35,7 @@ export function Clients({ onExpired }: { onExpired: () => void }) {
     setName(client?.name ?? '')
     input.current?.focus()
   }
+  if (matterClient) return <OpenMatter client={matterClient} onCancel={() => setMatterClient(null)} onExpired={onExpired} />
   return <section className="clients">
     <h1>Clients</h1>
     <form className="panel" onSubmit={event => { event.preventDefault(); if (name.trim()) save.mutate() }}>
@@ -53,7 +56,9 @@ export function Clients({ onExpired }: { onExpired: () => void }) {
         ? <Feedback message="Couldn’t load clients." retry={() => void clients.refetch()} />
         : clients.data.length ? <ul>{clients.data.map(client => <li key={client.id}>
           <span>{client.name}</span><button className="secondary" aria-label={'Edit ' + client.name}
-            disabled={save.isPending} onClick={() => select(client)}>Edit</button></li>)}</ul>
+            disabled={save.isPending} onClick={() => select(client)}>Edit</button>
+          <button className="secondary" disabled={save.isPending} aria-label={'Open matter for ' + client.name}
+            onClick={() => setMatterClient(client)}>Open matter</button></li>)}</ul>
         : <p>{search ? 'No matching clients.' : 'No clients on this page.'}</p>}
       {(page > 1 || clients.data?.length === 25) && <nav aria-label="Client pages">
         <button className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>

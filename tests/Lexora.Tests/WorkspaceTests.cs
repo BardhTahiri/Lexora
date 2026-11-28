@@ -35,6 +35,36 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
     }
 
     [Fact]
+    public async Task Opening_matter_checks_client_deadline_and_csrf_then_persists()
+    {
+        using var http = Client();
+        var login = await PostAsync(http, "/api/auth/login", new { email = DemoInitializer.Email, password = fixture.Password });
+        login.EnsureSuccessStatusCode();
+        var client = (await http.GetFromJsonAsync<List<ClientDetails>>("/api/clients"))!.First();
+        var path = $"/api/clients/{client.Id}/matters";
+        var input = new OpenMatterInput { Title = " Test file ", Practice = "Property", Summary = "Lease review." };
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync(path, input)).StatusCode);
+        input.Deadline = new DateOnly(2000, 1, 1);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, path, input)).StatusCode);
+        input.Deadline = null;
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, $"/api/clients/{Guid.NewGuid()}/matters", input)).StatusCode);
+        var response = await PostAsync(http, path, input);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var id = await response.Content.ReadFromJsonAsync<Guid>();
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkspaceDb>();
+        try
+        {
+            var matter = await db.Matters.AsNoTracking().SingleAsync(m => m.Id == id);
+            Assert.Equal(client.Id, matter.ClientId);
+            Assert.Equal("Test file", matter.Title);
+            Assert.Equal(MatterStatus.Open, matter.Status);
+            Assert.Null(matter.Deadline);
+        }
+        finally { await db.Matters.Where(m => m.Id == id).ExecuteDeleteAsync(); }
+    }
+
+    [Fact]
     public async Task Client_directory_persists_edits_and_checks_input_and_csrf()
     {
         using var http = Client();

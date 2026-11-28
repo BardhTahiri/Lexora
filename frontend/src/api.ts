@@ -1,5 +1,6 @@
 export interface Admin { displayName: string; email: string }
 export interface ClientDetails { id: string; name: string }
+export type OpenMatterInput = Pick<Matter, 'title' | 'practice' | 'summary' | 'priority' | 'deadline'>
 export interface Matter {
   id: string; reference: string; title: string; client: string; practice: string; summary: string
   status: 'open' | 'inReview' | 'closed'; priority: 'normal' | 'high'; openedAt: string; deadline: string | null
@@ -39,6 +40,7 @@ export const api = {
   clients: (search: string, page: number, signal: AbortSignal) =>
     request<ClientDetails[]>('clients?' + new URLSearchParams({ search, page: String(page) }), { signal }),
   createClient: (name: string) => write<ClientDetails>('clients', { name }),
+  openMatter: (clientId: string, input: OpenMatterInput) => write<string>('clients/' + clientId + '/matters', input),
   renameClient: (id: string, name: string) => write<void>('clients/' + id, { name }, 'PUT'),
   dashboard: (signal: AbortSignal) => request<Dashboard>('dashboard', { signal }),
 }

@@ -203,3 +203,6 @@ dialog dd { font-weight: 600; font-size: 13px; margin: 3px 0 0; }
 .clients [role=status] { margin-inline: 8px; }
 .clients li, .clients nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
 .clients li { border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.matter-form label { margin-block: 12px; }
+.matter-form select, .matter-form textarea { display: block; width: 100%; padding: 10px; border: 1px solid #879486; border-radius: 6px; }
+.matter-form input, .matter-form select, .matter-form textarea { font-weight: 400; }
