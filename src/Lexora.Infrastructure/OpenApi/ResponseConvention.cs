@@ -23,6 +23,9 @@ public class ResponseConvention : IApplicationModelConvention
                 "Auth.Login" or "Auth.Session" => new ProducesResponseTypeAttribute(typeof(AdminProfile), 200),
                 "Matters.Open" => new ProducesResponseTypeAttribute(typeof(Guid), 201),
                 "Matters.Search" => new ProducesResponseTypeAttribute(typeof(MatterPage), 200),
+                "MatterTasks.List" => new ProducesResponseTypeAttribute(typeof(MatterTaskPage), 200),
+                "MatterTasks.Create" => new ProducesResponseTypeAttribute(typeof(MatterTaskDetails), 201),
+                "MatterTasks.SetCompleted" => new ProducesResponseTypeAttribute(204),
                 "Clients.Rename" or "Matters.Edit" or "Matters.Archive" or "Auth.Logout" => new ProducesResponseTypeAttribute(204),
                 _ => null
             };
@@ -31,7 +34,7 @@ public class ResponseConvention : IApplicationModelConvention
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 401));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 403));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ValidationProblemDetails), 400));
-            if (key is "Clients.Rename" or "Matters.Open" or "Matters.Edit" or "Matters.Archive")
+            if (controller.ControllerName == "MatterTasks" || key is "Clients.Rename" or "Matters.Open" or "Matters.Edit" or "Matters.Archive")
                 action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
             if (key == "Auth.Login")
                 action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 429));

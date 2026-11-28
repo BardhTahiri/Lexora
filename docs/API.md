@@ -1,5 +1,17 @@
 # Milestone 1 API
 
+## Matter tasks
+
+All task endpoints require an Admin session; writes require `X-CSRF-Token`. Routes are scoped to an active (non-archived) matter. Missing/archived matters or a task belonging to another matter return 404.
+
+| Method | Route | Body / query | Success |
+| --- | --- | --- | --- |
+| GET | `/api/matters/{matterId}/tasks` | `page` defaults to 1 | 200 `{ items, hasNext }`, 25 tasks per page, newest first with ID tie-breaker |
+| POST | `/api/matters/{matterId}/tasks` | `{ title, dueDate? }` | 201 `{ id, title, dueDate, completedAt }` |
+| PUT | `/api/matters/{matterId}/tasks/{id}/completion` | `{ completed: true/false }` | 204 |
+
+Title is required, trimmed and limited to 160 characters. Due dates are optional calendar dates (`YYYY-MM-DD`); past dates are allowed for recording overdue work. Completion timestamps are server UTC. Repeating completion preserves its timestamp; reopening clears it. Invalid input returns 400. Tasks are retained when a matter is archived. This slice does not include task editing, deletion or reminders.
+
 Client and matter writes use `SuccessfulResponse` and `ErrorResponse` internally. The HTTP contracts below are unchanged: successful data is returned directly, 204 has no body, and errors use ProblemDetails. Swagger response declarations are centralized in `Infrastructure/OpenApi/ResponseConvention.cs`.
 
 The API and React application share an origin. The development OpenAPI document is available at [Swagger JSON](http://127.0.0.1:5080/swagger/v1/swagger.json). The [Swagger UI](http://127.0.0.1:5080/swagger/) can use the same browser cookies as the workspace.

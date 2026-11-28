@@ -35,6 +35,67 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
     }
 
     [Fact]
+    public async Task Matter_tasks_are_persisted_scoped_and_protected_from_archived_writes()
+    {
+        using var http = Client();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync($"/api/matters/{Guid.NewGuid()}/tasks")).StatusCode);
+        (await PostAsync(http, "/api/auth/login", new { email = DemoInitializer.Email, password = fixture.Password })).EnsureSuccessStatusCode();
+        var client = (await http.GetFromJsonAsync<List<ClientDetails>>("/api/clients"))!.First();
+        var created = await PostAsync(http, $"/api/clients/{client.Id}/matters", new OpenMatterInput
+            { Title = "Task test", Practice = "Property", Summary = "Fictional review" });
+        var matterId = await created.Content.ReadFromJsonAsync<Guid>();
+        var path = $"/api/matters/{matterId}/tasks";
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkspaceDb>();
+        try
+        {
+            Assert.Empty((await http.GetFromJsonAsync<MatterTaskPage>(path))!.Items);
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync(path, new { title = "Review" })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, path, new { title = " " })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync(path + "?page=0")).StatusCode);
+            var response = await PostAsync(http, path, new { title = " Review draft ", dueDate = "2030-06-18" });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var task = (await response.Content.ReadFromJsonAsync<MatterTaskDetails>())!;
+            Assert.Equal("Review draft", task.Title);
+            Assert.Equal(new DateOnly(2030, 6, 18), task.DueDate);
+            Assert.Equal(task.Id, Assert.Single((await http.GetFromJsonAsync<MatterTaskPage>(path))!.Items).Id);
+            var completion = path + $"/{task.Id}/completion";
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, completion, new { }, HttpMethod.Put)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.PutAsJsonAsync(completion, new { completed = true })).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, $"/api/matters/{Guid.NewGuid()}/tasks/{task.Id}/completion", new { completed = true }, HttpMethod.Put)).StatusCode);
+            var otherMatterId = await db.Matters.Where(m => m.Id != matterId && m.ArchivedAt == null).Select(m => m.Id).FirstAsync();
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, $"/api/matters/{otherMatterId}/tasks/{task.Id}/completion", new { completed = true }, HttpMethod.Put)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, completion, new { completed = true }, HttpMethod.Put)).StatusCode);
+            var completedAt = await db.MatterTasks.Where(t => t.Id == task.Id).Select(t => t.CompletedAt).SingleAsync();
+            Assert.NotNull(completedAt);
+            Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, completion, new { completed = true }, HttpMethod.Put)).StatusCode);
+            Assert.Equal(completedAt, await db.MatterTasks.Where(t => t.Id == task.Id).Select(t => t.CompletedAt).SingleAsync());
+            Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, completion, new { completed = false }, HttpMethod.Put)).StatusCode);
+            Assert.Null(await db.MatterTasks.Where(t => t.Id == task.Id).Select(t => t.CompletedAt).SingleAsync());
+            for (var i = 0; i < 25; i++)
+                db.MatterTasks.Add(new MatterTask(matterId, $"Page task {i}", null, WorkspaceFixture.SeedDate));
+            await db.SaveChangesAsync();
+            var firstPage = (await http.GetFromJsonAsync<MatterTaskPage>(path))!;
+            var secondPage = (await http.GetFromJsonAsync<MatterTaskPage>(path + "?page=2"))!;
+            Assert.Equal(25, firstPage.Items.Count);
+            Assert.True(firstPage.HasNext);
+            Assert.Single(secondPage.Items);
+            Assert.False(secondPage.HasNext);
+            Assert.Empty(firstPage.Items.Select(t => t.Id).Intersect(secondPage.Items.Select(t => t.Id)));
+            (await PostAsync(http, $"/api/matters/{matterId}/archive")).EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, path, new { title = "Too late" })).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, completion, new { completed = true }, HttpMethod.Put)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path)).StatusCode);
+            Assert.Equal(26, await db.MatterTasks.CountAsync(t => t.MatterId == matterId));
+        }
+        finally
+        {
+            await db.MatterTasks.Where(t => t.MatterId == matterId).ExecuteDeleteAsync();
+            await db.Matters.Where(m => m.Id == matterId).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
     public async Task Opening_matter_checks_client_deadline_and_csrf_then_persists()
     {
         using var http = Client();

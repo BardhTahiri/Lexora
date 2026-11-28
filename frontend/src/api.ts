@@ -1,5 +1,6 @@
 export interface Admin { displayName: string; email: string }
 export interface ClientDetails { id: string; name: string }
+export interface MatterTask { id: string; title: string; dueDate: string | null; completedAt: string | null }
 export type OpenMatterInput = Pick<Matter, 'title' | 'practice' | 'summary' | 'priority' | 'deadline'>
 export interface Matter {
   id: string; reference: string; title: string; client: string; practice: string; summary: string
@@ -31,6 +32,12 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 }
 
 export const api = {
+  tasks: (matterId: string, page: number, signal: AbortSignal) =>
+    request<{ items: MatterTask[]; hasNext: boolean }>(`matters/${matterId}/tasks?page=${page}`, { signal }),
+  addTask: (matterId: string, title: string, dueDate: string | null) =>
+    write<MatterTask>(`matters/${matterId}/tasks`, { title, dueDate }),
+  completeTask: (matterId: string, id: string, completed: boolean) =>
+    write<void>(`matters/${matterId}/tasks/${id}/completion`, { completed }, 'PUT'),
   matters: (search: string, status: string, page: number, signal: AbortSignal) => {
     const params = new URLSearchParams({ search, page: String(page) })
     if (status) params.set('status', status)
