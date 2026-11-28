@@ -91,7 +91,11 @@ public static class WorkspaceHosting
         });
         builder.Services.AddProblemDetails();
         // The built-in MVC antiforgery authorization filter is registered by ViewFeatures.
-        builder.Services.AddControllersWithViews(o => o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()))
+        builder.Services.AddControllersWithViews(o =>
+        {
+            o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+            o.Conventions.Add(new ResponseConvention());
+        })
             .AddApplicationPart(controllerAssembly)
             .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
         builder.Services.AddSwaggerGen(options =>

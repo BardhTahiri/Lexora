@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Lexora.Infrastructure.Hosting;
 using Lexora.Application.Interfaces;
 using Lexora.Domain.DTOs;
 using Microsoft.AspNetCore.Mvc;
@@ -21,15 +22,11 @@ public class ClientsController : ControllerBase
         CancellationToken ct, [FromQuery, Range(1, 85000000)] int page = 1) =>
         clients.SearchAsync(search, page, ct);
 
-    [HttpPost, ProducesResponseType<ClientDetails>(201), ProducesResponseType<ValidationProblemDetails>(400)]
+    [HttpPost]
     public async Task<IActionResult> Create(ClientInput input, CancellationToken ct) =>
-        StatusCode(201, await clients.CreateAsync(input, ct));
+        (await clients.CreateAsync(input, ct)).ToActionResult();
 
-    [HttpPut("{id:guid}"), ProducesResponseType(204), ProducesResponseType<ProblemDetails>(404),
-        ProducesResponseType<ValidationProblemDetails>(400)]
-    public async Task<IActionResult> Rename(Guid id, ClientInput input, CancellationToken ct)
-    {
-        if (!await clients.RenameAsync(id, input, ct)) return NotFound();
-        return NoContent();
-    }
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Rename(Guid id, ClientInput input, CancellationToken ct) =>
+        (await clients.RenameAsync(id, input, ct)).ToActionResult();
 }
