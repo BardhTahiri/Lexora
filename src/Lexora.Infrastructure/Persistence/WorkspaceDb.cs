@@ -5,9 +5,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Lexora.Infrastructure.Persistence;
 
-public sealed class WorkspaceDb(DbContextOptions<WorkspaceDb> options)
-    : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid>(options)
+public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid>
 {
+    public WorkspaceDb(DbContextOptions<WorkspaceDb> options) : base(options)
+    {
+    }
+
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<Matter> Matters => Set<Matter>();
 

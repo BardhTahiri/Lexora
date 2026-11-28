@@ -1,8 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
-using Lexora.Api.Controllers;
-using Lexora.Application.Authentication;
-using Lexora.Application.Dashboard;
+using Lexora.Domain.DTOs;
+using Lexora.Application.Service;
 using Lexora.Domain.Matters;
 using Lexora.Infrastructure.Dashboard;
 using Lexora.Infrastructure.Persistence;
@@ -18,6 +17,11 @@ namespace Lexora.Tests;
 [Trait("Category", "Postgres")]
 public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceFixture>
 {
+    private class FixedClock(DateOnly today) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+    }
+
     private HttpClient Client() => fixture.App.CreateClient(new WebApplicationFactoryClientOptions
         { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
 
@@ -121,7 +125,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
         try
         {
             await db.SaveChangesAsync();
-            var board = await new DashboardReader(db).ReadAsync(today, default);
+            var board = await new DashboardService(new DashboardReader(db), new FixedClock(today)).GetAsync(default);
             Assert.Equal(2, board.DueInSevenDays);
             Assert.Equal(new[] { today, today.AddDays(6), today.AddDays(7) }, board.UpcomingDeadlines.Select(m => m.Deadline!.Value));
         }

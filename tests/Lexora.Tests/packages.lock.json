@@ -551,8 +551,7 @@
         "type": "Project",
         "dependencies": {
           "Lexora.Application": "[1.0.0, )",
-          "Lexora.Infrastructure": "[1.0.0, )",
-          "Swashbuckle.AspNetCore": "[10.3.1, )"
+          "Lexora.Infrastructure": "[1.0.0, )"
         }
       },
       "lexora.application": {
@@ -570,7 +569,8 @@
           "Lexora.Application": "[1.0.0, )",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[10.0.15, )",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.15, )",
-          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )"
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
+          "Swashbuckle.AspNetCore": "[10.3.1, )"
         }
       }
     }

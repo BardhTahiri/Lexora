@@ -3,7 +3,7 @@ namespace Lexora.Domain.Matters;
 public enum MatterStatus { Open, InReview, Closed }
 public enum MatterPriority { Normal, High }
 
-public sealed class Matter
+public class Matter
 {
     private Matter() { }
 

@@ -1,17 +1,27 @@
-using Lexora.Application.Authentication;
+using Lexora.Application.Interfaces;
+using Lexora.Domain.DTOs;
 using Lexora.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 
 namespace Lexora.Infrastructure.Authentication;
 
-public sealed class AdminSession(UserManager<AdminUser> users, SignInManager<AdminUser> sessions) : IAdminSession
+public class AdminSession : IIdentitySession
 {
-    public async Task<AdminProfile?> SignInAsync(string email, string password)
+    private readonly UserManager<AdminUser> users;
+    private readonly SignInManager<AdminUser> sessions;
+
+    public AdminSession(UserManager<AdminUser> users, SignInManager<AdminUser> sessions)
     {
-        var user = await users.FindByEmailAsync(email.Trim());
-        if (user is null || !await users.IsInRoleAsync(user, "Admin")) return null;
+        this.users = users;
+        this.sessions = sessions;
+    }
+
+    public async Task<AdminProfile?> SignInAsync(string email, string password, string requiredRole)
+    {
+        var user = await users.FindByEmailAsync(email);
+        if (user is null || !await users.IsInRoleAsync(user, requiredRole)) return null;
         var result = await sessions.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: true);
-        return result.Succeeded ? new AdminProfile(user.DisplayName, user.Email!) : null;
+        return result.Succeeded ? new AdminProfile { DisplayName = user.DisplayName, Email = user.Email! } : null;
     }
 
     public async Task SignOutAsync(string userId)

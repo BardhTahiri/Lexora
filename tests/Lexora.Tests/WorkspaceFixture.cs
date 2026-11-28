@@ -12,7 +12,7 @@ using Xunit;
 namespace Lexora.Tests;
 
 // Each run owns a fresh PostgreSQL schema, even when jobs share a server.
-public sealed class WorkspaceFixture : IAsyncLifetime
+public class WorkspaceFixture : IAsyncLifetime
 {
     private readonly string schema = "lexora_test_" + Guid.NewGuid().ToString("N");
     private readonly string connection = Environment.GetEnvironmentVariable("LEXORA_TEST_CONNECTION")
@@ -57,7 +57,7 @@ public sealed class WorkspaceFixture : IAsyncLifetime
         await ExecuteAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE");
     }
 
-    private sealed class FixedTime : TimeProvider
+    private class FixedTime : TimeProvider
     {
         private readonly Stopwatch elapsed = Stopwatch.StartNew();
         public override DateTimeOffset GetUtcNow() => SeedDate + elapsed.Elapsed;

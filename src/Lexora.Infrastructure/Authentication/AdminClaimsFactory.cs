@@ -5,9 +5,13 @@ using Microsoft.Extensions.Options;
 
 namespace Lexora.Infrastructure.Authentication;
 
-public sealed class AdminClaimsFactory(UserManager<AdminUser> users, RoleManager<IdentityRole<Guid>> roles,
-    IOptions<IdentityOptions> options) : UserClaimsPrincipalFactory<AdminUser, IdentityRole<Guid>>(users, roles, options)
+public class AdminClaimsFactory : UserClaimsPrincipalFactory<AdminUser, IdentityRole<Guid>>
 {
+    public AdminClaimsFactory(UserManager<AdminUser> users, RoleManager<IdentityRole<Guid>> roles,
+        IOptions<IdentityOptions> options) : base(users, roles, options)
+    {
+    }
+
     protected override async Task<ClaimsIdentity> GenerateClaimsAsync(AdminUser user)
     {
         var identity = await base.GenerateClaimsAsync(user);

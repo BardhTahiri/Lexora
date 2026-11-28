@@ -29,5 +29,28 @@ Integration tests caught a missing MVC antiforgery registration and incorrect lo
 The app models one shared practice. Sign-out revokes an administrator’s sessions across devices. Local Compose uses loopback HTTP and a host-protected key volume. The GitHub Actions workflow is configured and its constituent checks ran locally. A hosted Actions run awaits a future authorized push.
 
 M2 is the next milestone after review, starting with persisted client and matter editing. Public action-scoped links, signing, email delivery and submission review remain scheduled in M3–M5.
+### Architecture preference refactor — 28 November 2026
+
+Completed within M1; M2 remains unstarted. See [ADR 0002](docs/decisions/0002-service-layer-organization.md).
+
+- API now contains thin controllers and a small startup entry point. Hosting, middleware and Swagger setup moved to Infrastructure.
+- Application now has `Service/AuthService`, `Service/DashboardService` and `Interfaces` for DI. Application owns login validation and dashboard query policy; Infrastructure executes Identity and SQL operations.
+- DTOs moved to Domain as plain classes. Removed handwritten sealed classes/records and backend primary constructors. Preserved domain construction safeguards and database constraints.
+- No API route/JSON contract or database schema changes. Preserved the existing local launch settings.
+
+Executed verification:
+
+| Command/check | Result |
+| --- | --- |
+| `dotnet build Lexora.slnx -c Release -m:1` | Passed, zero warnings/errors |
+| `dotnet test Lexora.slnx -c Release --no-build -m:1` with `LEXORA_TEST_CONNECTION` pointing at a temporary PostgreSQL 17 cluster | All 17 tests passed: 12 domain/application cases and 5 PostgreSQL/HTTP cases |
+| `dotnet ef migrations has-pending-model-changes --no-build --configuration Release --project src/Lexora.Infrastructure --startup-project src/Lexora.Api` | No model changes |
+| Initializer against an empty temporary database, then initializer again | First migration/seed succeeded; repeat detected the existing migration and data |
+| Frontend `npm run build`, `npm run lint`, `npm test` | Passed; four unit tests passed |
+| Frontend `npm run test:e2e` with temporary API and `PLAYWRIGHT_CHANNEL=msedge` | All five tests passed, including three viewport sizes and accessibility checks |
+| `git diff --check` | Passed |
+
+Windows sandbox restrictions initially blocked frontend workers, .NET formatting helpers and integration-test event logging; those checks passed when rerun with approved access. Docker was stopped, so verification used an isolated temporary native PostgreSQL server rather than rebuilding the Docker image. Existing local application data was not used for tests. The container build and hosted CI were not rerun for this refactor.
+
 ## Priority
 Required end-to-end workflows first. Optional command palette, real-time SignalR, calendar and AI only if everything mandatory passes (prefer skipping AI).

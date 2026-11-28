@@ -47,15 +47,17 @@ For native .NET development, use the SDK in `global.json`, run `dotnet restore -
 
 | Path | Responsibility |
 | --- | --- |
-| `src/Lexora.Domain` | Clients, matters and their construction rules |
-| `src/Lexora.Application` | Dashboard and administrator session contracts |
-| `src/Lexora.Infrastructure` | Identity, EF mapping, migrations, seed and dashboard projection |
-| `src/Lexora.Api` | MVC controllers, authorization policy, OpenAPI and application startup |
+| `src/Lexora.Domain` | Client/matter models, model safeguards and plain DTO classes in `DTOs` |
+| `src/Lexora.Application` | Use cases and validation in `Service`; service and infrastructure contracts in `Interfaces` |
+| `src/Lexora.Infrastructure` | Database connection, EF mapping/migrations, Identity, seed, query execution, middleware and OpenAPI setup |
+| `src/Lexora.Api` | Thin MVC controllers and the small `Program.cs` entry point |
 | `frontend/src` | React session handling, accessible login and workspace views |
 | `tests/Lexora.Tests`, `frontend/e2e` | Domain, PostgreSQL/HTTP and browser checks |
 | `compose.yaml`, `Dockerfile`, `.github/workflows/ci.yml` | Local stack, reproducible builds and CI |
 
 The dashboard definition and initialization trade-offs are recorded in the [architecture decision](docs/decisions/0001-workspace-foundation.md). The [API guide](docs/API.md) explains session handling and response semantics. [PLANS.md](PLANS.md) records the milestone boundary and verification results.
+
+The [service-layer refactor](docs/decisions/0002-service-layer-organization.md) explains the current backend layout and dependency injection. A request flows from controller to application service to an infrastructure implementation. Domain remains independent of ASP.NET, Identity and EF Core.
 
 ## Local operations and limits
 

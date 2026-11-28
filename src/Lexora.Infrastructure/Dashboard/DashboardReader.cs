@@ -1,33 +1,47 @@
 using System.Data;
 using System.Linq.Expressions;
-using Lexora.Application.Dashboard;
+using Lexora.Application.Interfaces;
+using Lexora.Domain.DTOs;
 using Lexora.Domain.Matters;
 using Lexora.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lexora.Infrastructure.Dashboard;
 
-public sealed class DashboardReader(WorkspaceDb db) : IDashboardReader
+public class DashboardReader : IDashboardStore
 {
-    private static readonly Expression<Func<Matter, MatterSummary>> Summary = m => new(
-        m.Id, m.Reference, m.Title, m.Client.Name, m.Practice, m.Summary, m.Status, m.Priority, m.OpenedAt, m.Deadline);
+    private readonly WorkspaceDb db;
 
-    public async Task<WorkspaceDashboard> ReadAsync(DateOnly today, CancellationToken cancellationToken)
+    public DashboardReader(WorkspaceDb db)
     {
-        // Counts and rows must describe the same snapshot while other admins work.
+        this.db = db;
+    }
+
+    private static readonly Expression<Func<Matter, MatterSummary>> Summary = m => new MatterSummary
+    {
+        Id = m.Id, Reference = m.Reference, Title = m.Title, Client = m.Client.Name,
+        Practice = m.Practice, Summary = m.Summary, Status = m.Status, Priority = m.Priority,
+        OpenedAt = m.OpenedAt, Deadline = m.Deadline
+    };
+
+    public async Task<WorkspaceDashboard> ReadAsync(DashboardQuery query, CancellationToken cancellationToken)
+    {
+        // Execute the service's query rules in SQL, using one consistent database snapshot.
         await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var matters = db.Matters.AsNoTracking();
-        var active = matters.Where(m => m.Status != MatterStatus.Closed);
-        var upcoming = active.Where(m => m.Deadline >= today);
-        var end = today.AddDays(7);
-        var result = new WorkspaceDashboard(today,
-            await active.CountAsync(cancellationToken),
-            await db.Clients.CountAsync(cancellationToken),
-            await upcoming.CountAsync(m => m.Deadline < end, cancellationToken),
-            await matters.OrderByDescending(m => m.OpenedAt).ThenBy(m => m.Reference)
-                .Take(6).Select(Summary).ToListAsync(cancellationToken),
-            await upcoming.OrderBy(m => m.Deadline).ThenBy(m => m.Reference)
-                .Take(4).Select(Summary).ToListAsync(cancellationToken));
+        var active = matters.Where(m => m.Status != query.ExcludedStatus);
+        var upcoming = active.Where(m => m.Deadline >= query.Today);
+        var result = new WorkspaceDashboard
+        {
+            AsOf = query.Today,
+            OpenMatters = await active.CountAsync(cancellationToken),
+            Clients = await db.Clients.CountAsync(cancellationToken),
+            DueInSevenDays = await upcoming.CountAsync(m => m.Deadline < query.DueBefore, cancellationToken),
+            RecentMatters = await matters.OrderByDescending(m => m.OpenedAt).ThenBy(m => m.Reference)
+                .Take(query.RecentLimit).Select(Summary).ToListAsync(cancellationToken),
+            UpcomingDeadlines = await upcoming.OrderBy(m => m.Deadline).ThenBy(m => m.Reference)
+                .Take(query.UpcomingLimit).Select(Summary).ToListAsync(cancellationToken)
+        };
         await snapshot.CommitAsync(cancellationToken);
         return result;
     }

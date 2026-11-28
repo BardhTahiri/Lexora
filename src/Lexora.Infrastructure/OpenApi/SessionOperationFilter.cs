@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace Lexora.Api.OpenApi;
+namespace Lexora.Infrastructure.OpenApi;
 
-public sealed class SessionOperationFilter : IOperationFilter
+public class SessionOperationFilter : IOperationFilter
 {
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {

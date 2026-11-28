@@ -1,6 +1,6 @@
 namespace Lexora.Domain.Matters;
 
-public sealed class Client
+public class Client
 {
     private Client() { }
 
