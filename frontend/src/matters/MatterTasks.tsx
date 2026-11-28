@@ -6,6 +6,7 @@ import { formatDate } from '../format'
 export function MatterTasks({ matterId }: { matterId: string }) {
   const [page, setPage] = useState(1)
   const [message, setMessage] = useState('')
+  const [pendingCompletion, setPendingCompletion] = useState<{ id: string; completed: boolean } | null>(null)
   const form = useRef<HTMLFormElement>(null)
   const cache = useQueryClient()
   const tasks = useQuery({ queryKey: ['tasks', matterId, page],
@@ -18,6 +19,7 @@ export function MatterTasks({ matterId }: { matterId: string }) {
   const complete = useMutation({
     mutationFn: (input: { id: string; completed: boolean }) => api.completeTask(matterId, input.id, input.completed),
     onSuccess: async (_, input) => { setMessage(input.completed ? 'Task completed.' : 'Task reopened.'); await refresh() },
+    onSettled: () => setPendingCompletion(null),
   })
   const error = add.error ?? complete.error ?? tasks.error
   useEffect(() => {
@@ -25,7 +27,7 @@ export function MatterTasks({ matterId }: { matterId: string }) {
       void cache.invalidateQueries({ queryKey: ['session'] })
   }, [error, cache])
   const unavailable = error instanceof ApiError && error.status === 404
-  const busy = add.isPending || complete.isPending
+  const busy = add.isPending || pendingCompletion !== null
   return <section className="matter-tasks" aria-labelledby="tasks-title">
     <h3 id="tasks-title">Tasks</h3>
     <p className="task-hint">Keep track of the next steps for this matter.</p>
@@ -53,9 +55,12 @@ export function MatterTasks({ matterId }: { matterId: string }) {
       {tasks.data.items.length === 0 ? <p>No tasks on this page. Add a next step above.</p> : <ul className="task-list">
         {tasks.data.items.map(task => <li key={task.id}>
           <label className={task.completedAt ? 'task-completed' : ''}>
-            <input type="checkbox" checked={complete.isPending && complete.variables.id === task.id
-              ? complete.variables.completed : !!task.completedAt} disabled={busy || unavailable}
-              onChange={event => { setMessage(''); add.reset(); complete.mutate({ id: task.id, completed: event.target.checked }) }} />
+            <input type="checkbox" checked={pendingCompletion?.id === task.id
+              ? pendingCompletion.completed : !!task.completedAt} disabled={busy || unavailable}
+              onChange={event => {
+                const change = { id: task.id, completed: event.target.checked }
+                setMessage(''); add.reset(); setPendingCompletion(change); complete.mutate(change)
+              }} />
             <span>{task.title}<small>{task.completedAt ? 'Completed' : 'Outstanding'}
               {task.dueDate && ` · Due ${formatDate(task.dueDate, { dateStyle: 'medium' })}`}</small></span>
           </label>

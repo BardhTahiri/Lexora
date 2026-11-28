@@ -14,10 +14,20 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<Matter> Matters => Set<Matter>();
     public DbSet<MatterTask> MatterTasks => Set<MatterTask>();
+    public DbSet<MatterNote> MatterNotes => Set<MatterNote>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<MatterNote>(n =>
+        {
+            n.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);
+            n.HasOne<AdminUser>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.Restrict);
+            n.Property(x => x.Body).HasMaxLength(4000);
+            n.Property(x => x.AuthorName).HasMaxLength(120);
+            n.HasIndex(x => new { x.MatterId, x.CreatedAt, x.Id });
+            n.ToTable(t => t.HasCheckConstraint("CK_MatterNote_Text", "length(btrim(\"Body\")) > 0 AND length(btrim(\"AuthorName\")) > 0"));
+        });
         model.Entity<MatterTask>(t =>
         {
             t.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);

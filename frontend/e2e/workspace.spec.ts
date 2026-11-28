@@ -1,7 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
+let lastSignIn = 0
 async function signIn(page: Page) {
+  // The real app permits 12 login attempts/minute. Pace this serial suite,
+  // leaving capacity for the deliberate invalid-credentials check.
+  const wait = Math.max(0, 6000 - (Date.now() - lastSignIn))
+  if (wait) await new Promise(resolve => setTimeout(resolve, wait))
+  lastSignIn = Date.now()
   const password = process.env.DEMO_ADMIN_PASSWORD
   if (!password) throw new Error('Set DEMO_ADMIN_PASSWORD to the generated local demo password.')
   await page.goto('/')
@@ -10,6 +16,42 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 const sizes = [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]
+for (const viewport of sizes) {
+  test(`internal notes persist as text at ${viewport.width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Matter register', exact: true }).click()
+    await page.getByLabel('Title, reference or client').fill('Harborline lease renewal')
+    await page.getByRole('button', { name: 'Harborline lease renewal', exact: true }).click()
+    const section = page.getByRole('region', { name: 'Internal notes', exact: true })
+    const body = `Fictional review ${crypto.randomUUID()}\n<script>plain text only</script>`
+    await section.getByLabel('New note').fill(body)
+    await page.route('**/api/matters/*/notes', async route => {
+      if (route.request().method() === 'POST') await route.fulfill({ status: 503 })
+      else await route.continue()
+    })
+    await section.getByRole('button', { name: 'Add note', exact: true }).click()
+    await expect(section.getByRole('alert')).toContainText('Your draft is kept')
+    await expect(section.getByLabel('New note')).toHaveValue(body)
+    await page.unroute('**/api/matters/*/notes')
+    await section.getByRole('button', { name: 'Add note', exact: true }).click()
+    await expect(section.getByRole('status')).toHaveText('Note added.')
+    await expect(section.getByLabel('New note')).toHaveValue('')
+    await page.getByRole('button', { name: 'Close matter details' }).click()
+    await page.reload()
+    await page.getByLabel('Title, reference or client').fill('Harborline lease renewal')
+    await page.getByRole('button', { name: 'Harborline lease renewal', exact: true }).click()
+    const note = section.getByRole('listitem').filter({ hasText: body.split('\n')[0] })
+    await expect(note).toContainText('Avery Morgan')
+    await expect(note).toContainText('<script>plain text only</script>')
+    await expect(note.locator('script')).toHaveCount(0)
+    await expect(note.locator('time')).toContainText('UTC')
+    await section.scrollIntoViewIfNeeded()
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])
+    expect(await page.getByRole('dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath('notes.png'), fullPage: true })
+  })
+}
 for (const viewport of sizes) {
   test(`matter tasks persist and remain accessible at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport)

@@ -35,6 +35,62 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
     }
 
     [Fact]
+    public async Task Notes_record_session_author_and_persist_without_cross_matter_leaks()
+    {
+        using var http = Client();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync($"/api/matters/{Guid.NewGuid()}/notes")).StatusCode);
+        (await PostAsync(http, "/api/auth/login", new { email = DemoInitializer.Email, password = fixture.Password })).EnsureSuccessStatusCode();
+        var client = (await http.GetFromJsonAsync<List<ClientDetails>>("/api/clients"))!.First();
+        var opened = await PostAsync(http, $"/api/clients/{client.Id}/matters", new OpenMatterInput
+            { Title = "Notes test", Practice = "Property", Summary = "Fictional review" });
+        opened.EnsureSuccessStatusCode();
+        var matterId = await opened.Content.ReadFromJsonAsync<Guid>();
+        var path = $"/api/matters/{matterId}/notes";
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkspaceDb>();
+        try
+        {
+            Assert.Empty((await http.GetFromJsonAsync<MatterNotePage>(path))!.Items);
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync(path, new { body = "Review" })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, path, new { body = " " })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, path, new { body = new string('x', 4001) })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync(path + "?page=0")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, $"/api/matters/{Guid.NewGuid()}/notes", new { body = "Review" })).StatusCode);
+            var response = await PostAsync(http, path, new { body = " First line\n<script>literal text</script> ", authorName = "Forged", authorId = Guid.NewGuid(), createdAt = "2000-01-01T00:00:00Z" });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var note = (await response.Content.ReadFromJsonAsync<MatterNoteDetails>())!;
+            Assert.Equal("Avery Morgan", note.AuthorName);
+            Assert.Equal("First line\n<script>literal text</script>", note.Body);
+            Assert.True(note.CreatedAt >= WorkspaceFixture.SeedDate);
+            var stored = await db.MatterNotes.AsNoTracking().SingleAsync(n => n.Id == note.Id);
+            Assert.Equal(await db.Users.Where(u => u.Email == DemoInitializer.Email).Select(u => u.Id).SingleAsync(), stored.AuthorId);
+            var listing = await http.GetAsync(path);
+            Assert.True(listing.Headers.CacheControl?.NoStore);
+            Assert.Equal(note.Id, Assert.Single((await listing.Content.ReadFromJsonAsync<MatterNotePage>())!.Items).Id);
+            var otherId = await db.Matters.Where(m => m.Id != matterId && m.ArchivedAt == null).Select(m => m.Id).FirstAsync();
+            Assert.DoesNotContain(note.Id, (await http.GetFromJsonAsync<MatterNotePage>($"/api/matters/{otherId}/notes"))!.Items.Select(n => n.Id));
+            for (var i = 0; i < 25; i++) db.MatterNotes.Add(new MatterNote(matterId, stored.AuthorId, stored.AuthorName, $"Earlier note {i}", WorkspaceFixture.SeedDate));
+            await db.SaveChangesAsync();
+            var first = (await http.GetFromJsonAsync<MatterNotePage>(path))!;
+            var second = (await http.GetFromJsonAsync<MatterNotePage>(path + "?page=2"))!;
+            Assert.Equal(25, first.Items.Count);
+            Assert.True(first.HasNext);
+            Assert.Single(second.Items);
+            Assert.False(second.HasNext);
+            Assert.Empty(first.Items.Select(n => n.Id).Intersect(second.Items.Select(n => n.Id)));
+            (await PostAsync(http, $"/api/matters/{matterId}/archive")).EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, path, new { body = "Too late" })).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path)).StatusCode);
+            Assert.Equal(26, await db.MatterNotes.CountAsync(n => n.MatterId == matterId));
+        }
+        finally
+        {
+            await db.MatterNotes.Where(n => n.MatterId == matterId).ExecuteDeleteAsync();
+            await db.Matters.Where(m => m.Id == matterId).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
     public async Task Matter_tasks_are_persisted_scoped_and_protected_from_archived_writes()
     {
         using var http = Client();
