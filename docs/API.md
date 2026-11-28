@@ -1,5 +1,16 @@
 # Milestone 1 API
 
+## Internal notes
+
+Both endpoints require an Admin session and return `Cache-Control: no-store`. POST also requires `X-CSRF-Token`.
+
+| Method | Route | Input | Success |
+| --- | --- | --- | --- |
+| GET | `/api/matters/{matterId}/notes` | Optional `page`, default 1 | 200 `{ items, hasNext }`, up to 25 notes |
+| POST | `/api/matters/{matterId}/notes` | `{ body }` | 201 `{ id, body, authorName, createdAt }` |
+
+Body must contain non-whitespace text and be at most 4000 characters. Outer whitespace is trimmed; internal line breaks are preserved. Author identity and UTC creation time come from the server, never the request. Reads order by creation time descending, then ID. Invalid input/page returns 400; missing or archived matter returns 404; unauthenticated callers receive 401 and non-admin callers 403. Notes are internal to the shared practice and cannot be edited/deleted through this API. A failed or lost-response POST retry may create another note; POST is not idempotent.
+
 ## Matter tasks
 
 All task endpoints require an Admin session; writes require `X-CSRF-Token`. Routes are scoped to an active (non-archived) matter. Missing/archived matters or a task belonging to another matter return 404.

@@ -1,5 +1,6 @@
 export interface Admin { displayName: string; email: string }
 export interface ClientDetails { id: string; name: string }
+export interface MatterNote { id: string; body: string; authorName: string; createdAt: string }
 export interface MatterTask { id: string; title: string; dueDate: string | null; completedAt: string | null }
 export type OpenMatterInput = Pick<Matter, 'title' | 'practice' | 'summary' | 'priority' | 'deadline'>
 export interface Matter {
@@ -32,6 +33,9 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 }
 
 export const api = {
+  notes: (matterId: string, page: number, signal: AbortSignal) =>
+    request<{ items: MatterNote[]; hasNext: boolean }>(`matters/${matterId}/notes?page=${page}`, { signal }),
+  addNote: (matterId: string, body: string) => write<MatterNote>(`matters/${matterId}/notes`, { body }),
   tasks: (matterId: string, page: number, signal: AbortSignal) =>
     request<{ items: MatterTask[]; hasNext: boolean }>(`matters/${matterId}/tasks?page=${page}`, { signal }),
   addTask: (matterId: string, title: string, dueDate: string | null) =>

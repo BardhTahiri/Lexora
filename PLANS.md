@@ -7,7 +7,22 @@
 - [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
-Latest slice: matter tasks are implemented on `feature/matter-tasks` and ready for review. Admins can add a title/optional due date, page through tasks, complete and reopen them in matter details. Next small slice: internal matter notes. Earlier entries below are historical delivery notes.
+Latest slice: internal matter notes are implemented and verified on `feature/matter-notes`, ready for review. Admins can add and read notes with server-recorded author and UTC timestamps. Notes are retained as written, with pagination and failed-save recovery. Next small slice: private PDF upload and preview. Earlier entries below are historical delivery notes.
+
+### M2: internal matter notes — 29 November 2026
+
+Added an internal-notes section to matter details with plain-text bodies, authenticated author attribution, UTC timestamps and 25-item pages. Application validates and selects response classes; controllers only pass request/session data and map results. PostgreSQL retains notes and restricts foreign-key deletion. Runtime access is SELECT/INSERT only. Writes lock the active matter to serialize with archival. API contracts and trade-offs are documented in ADR 0005.
+
+Executed verification:
+- `docker compose --profile checks run --build --rm tests`: all 34 tests passed; Release build had zero warnings/errors. Checks cover server attribution despite forged JSON fields, persistence, validation, CSRF/authentication, pagination, matter isolation and archived writes.
+- Frontend `npm run lint`, `npm run build`, `npm test`: passed; 4 unit tests passed.
+- `npm run test:e2e` with `LEXORA_BASE_URL=http://127.0.0.1:5081` against an isolated Compose stack: all 13 tests passed. Notes tests cover failed-save draft recovery, persisted authors/times and literal rendering of HTML-like text at 375/768/1440px. Axe checks passed and screenshots were visually inspected at all three sizes.
+- EF model-drift check: no pending model changes. Fresh initialization and existing local Compose database upgrade both succeeded. Normal app is healthy; isolated test stack removed.
+- `git diff --check`: passed. Hosted CI awaits an authorized push.
+
+Regression testing found an existing task checkbox could briefly revert before mutation notifications arrived; synchronous pending state now keeps feedback stable and restores the stored value after failure. The enlarged E2E suite paces sign-ins to respect the unchanged production rate limit.
+
+Limits: no note edit/delete, Markdown, autosaved drafts or request idempotency. Closing the dialog loses an unsaved draft; retrying after a lost response may create a duplicate. Offset pages can shift under concurrent inserts. Archive/write locking has not had a dedicated concurrent-load test. For native development, stop the API, run `dotnet run --project src/Lexora.Api -- --initialize` with the same database settings, then restart. Nothing committed, pushed, merged or deployed externally.
 
 M2 is underway. The first slice adds a searchable client directory with create and rename, wired from the React workspace through the application service to PostgreSQL. Existing Compose installations should rerun the updated initializer to grant client writes. Next slice: create and edit matters using the client directory.
 M2 is underway. The client directory supports create, search and rename. Admins can now open a matter from a client's row. Existing Compose installations should rerun the updated initializer to grant the runtime role the required writes. Next slice: edit an existing matter.

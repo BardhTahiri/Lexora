@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { OpenMatter } from '../matters/OpenMatter'
 import { MatterTasks } from '../matters/MatterTasks'
+import { MatterNotes } from '../matters/MatterNotes'
 import { X } from 'lucide-react'
 import { api, ApiError, type Matter } from '../api'
 import { formatDate, statusLabels } from '../format'
@@ -58,7 +59,8 @@ export function MatterDetail({ matter, onClose }: { matter: Matter; onClose: () 
         <button className="secondary" onClick={() => setEditing(true)}>Edit matter</button>
         <button className="secondary" onClick={() => setConfirmArchive(true)}>Archive matter</button>
       </div>}
-      <MatterTasks key={matter.id} matterId={matter.id} /></>}
+      <MatterTasks key={matter.id} matterId={matter.id} />
+      <MatterNotes key={'notes-' + matter.id} matterId={matter.id} /></>}
     </div>
   </dialog>
 }

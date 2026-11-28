@@ -113,6 +113,43 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Lexora.Domain.Matters.MatterNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MatterId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("MatterId", "CreatedAt", "Id");
+
+                    b.ToTable("MatterNotes", t =>
+                        {
+                            t.HasCheckConstraint("CK_MatterNote_Text", "length(btrim(\"Body\")) > 0 AND length(btrim(\"AuthorName\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("Lexora.Domain.Matters.MatterTask", b =>
                 {
                     b.Property<Guid>("Id")
@@ -356,6 +393,21 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("Lexora.Domain.Matters.MatterNote", b =>
+                {
+                    b.HasOne("Lexora.Infrastructure.Persistence.AdminUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Lexora.Domain.Matters.Matter", null)
+                        .WithMany()
+                        .HasForeignKey("MatterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Lexora.Domain.Matters.MatterTask", b =>
