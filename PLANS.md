@@ -53,4 +53,6 @@ Executed verification:
 Windows sandbox restrictions initially blocked frontend workers, .NET formatting helpers and integration-test event logging; those checks passed when rerun with approved access. Docker was stopped, so verification used an isolated temporary native PostgreSQL server rather than rebuilding the Docker image. Existing local application data was not used for tests. The container build and hosted CI were not rerun for this refactor.
 
 ## Priority
+CI now splits CodeQL, Unit Tests and Lexora Project Checks across pushes and pull requests. A push to main also builds the runtime image and retains it as a workflow artifact for seven days. Deployment awaits a hosting decision.
+
 Required end-to-end workflows first. Optional command palette, real-time SignalR, calendar and AI only if everything mandatory passes (prefer skipping AI).

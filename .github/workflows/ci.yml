@@ -1,4 +1,4 @@
-name: Milestone checks
+name: Lexora Project Checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -23,12 +23,13 @@ jobs:
         run: |
           npm run lint
           npm run typecheck
-          npm test
           npm run build
       - name: Build and start the workspace
-        run: docker compose up --build --wait app
-      - name: Run .NET unit and PostgreSQL integration tests
-        run: docker compose --profile checks run --build --rm tests
+        run: |
+          docker compose build app
+          docker compose up --no-build --wait app
+      - name: Run PostgreSQL integration tests
+        run: docker compose --profile checks run --build --rm tests --filter Category=Postgres
       - name: Check EF migration snapshot
         run: docker compose --profile checks run --rm --entrypoint dotnet tests ef migrations has-pending-model-changes --no-build --configuration Release --project src/Lexora.Infrastructure --startup-project src/Lexora.Api
       - name: Install Chromium

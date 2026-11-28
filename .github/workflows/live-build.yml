@@ -1,0 +1,22 @@
+name: Build Lexora Application for Live Environment
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build the application image
+        run: docker build --target workspace --tag "lexora:${GITHUB_SHA}" .
+      - name: Export the image
+        run: docker save "lexora:${GITHUB_SHA}" | gzip > "${RUNNER_TEMP}/lexora.tar.gz"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lexora-${{ github.sha }}
+          path: ${{ runner.temp }}/lexora.tar.gz
+          retention-days: 7
