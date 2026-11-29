@@ -9,17 +9,23 @@ public class PublicSignatureService : IPublicSignatureService
     private readonly IPublicSignatureStore store;
     private readonly TimeProvider clock;
     public PublicSignatureService(IPublicSignatureStore store, TimeProvider clock) { this.store = store; this.clock = clock; }
-    public async Task<ApiResponse> InspectAsync(string? token, CancellationToken ct)
+    public Task<ApiResponse> InspectAsync(string? token, CancellationToken ct) => ReadAsync(token, false, ct);
+    public Task<ApiResponse> DownloadAsync(string? token, CancellationToken ct) => ReadAsync(token, true, ct);
+
+    private async Task<ApiResponse> ReadAsync(string? token, bool download, CancellationToken ct)
     {
         if (token is null || token.Length != 64 || !token.All(Uri.IsHexDigit))
             return new ErrorResponse("Link unavailable.", 404);
         var bytes = Convert.FromHexString(token);
         var hash = Convert.ToHexString(SHA256.HashData(bytes));
-        var found = await store.FindAsync(hash, ct);
+        var found = await store.FindAsync(hash, clock.GetUtcNow(), download, ct);
         if (found is null || found.Value.Request.TokenHash is null ||
             !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(found.Value.Request.TokenHash), Convert.FromHexString(hash)) ||
             found.Value.Request.RevokedAt.HasValue || found.Value.Request.ExpiresAt <= clock.GetUtcNow())
             return new ErrorResponse("Link unavailable.", 404);
+        if (download)
+            return new SuccessfulResponse(new PdfContent { Bytes = found.Value.Content!, DownloadName = found.Value.DocumentName });
+
         return new SuccessfulResponse(new SignaturePreview { SignerName = found.Value.Request.SignerName,
             DocumentName = found.Value.DocumentName, Version = found.Value.Version, ExpiresAt = found.Value.Request.ExpiresAt });
     }

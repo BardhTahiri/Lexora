@@ -34,7 +34,7 @@ public class ResponseConvention : IApplicationModelConvention
                 "Documents.UploadVersion" => new ProducesResponseTypeAttribute(typeof(DocumentDetails), 201),
                 "Documents.Rename" => new ProducesResponseTypeAttribute(204),
                 "Documents.Upload" => new ProducesResponseTypeAttribute(typeof(DocumentDetails), 201),
-                "Documents.Read" => new ProducesResponseTypeAttribute(typeof(byte[]), 200, "application/pdf"),
+                "Documents.Read" or "PublicSignature.Download" => new ProducesResponseTypeAttribute(typeof(byte[]), 200, "application/pdf"),
                 "MatterNotes.Create" => new ProducesResponseTypeAttribute(typeof(MatterNoteDetails), 201),
                 "MatterTasks.Create" => new ProducesResponseTypeAttribute(typeof(MatterTaskDetails), 201),
                 "MatterTasks.SetCompleted" => new ProducesResponseTypeAttribute(204),
@@ -43,6 +43,14 @@ public class ResponseConvention : IApplicationModelConvention
             };
             if (success is not null) action.Filters.Add(success);
             if (key == "Auth.Csrf") continue;
+            if (controller.ControllerName == "PublicSignature")
+            {
+                action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ValidationProblemDetails), 400));
+                action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
+                action.Filters.Add(new ProducesResponseTypeAttribute(413));
+                action.Filters.Add(new ProducesResponseTypeAttribute(429));
+                continue;
+            }
             if (controller.ControllerName == "SignatureRequests") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
             if (key == "SignatureRequests.Create") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 409));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 401));

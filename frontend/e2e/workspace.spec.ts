@@ -36,6 +36,36 @@ test('workspace navigation survives a reload', async ({ page }) => {
   await expect(page).toHaveURL(/#clients$/)
   await expect(page.getByLabel('Search clients')).toBeVisible()
 })
+test('client can retry and download the PDF without an account', async ({ page }, testInfo) => {
+  await page.setViewportSize(sizes[0])
+  const token = 'B'.repeat(64)
+  const pdf = Buffer.from('%PDF-1.4\nBrowser download fixture')
+  await page.route('**/api/public/signature/inspect', route => route.fulfill({
+    json: { signerName: 'Jordan Example', documentName: 'review.pdf', version: 1, expiresAt: '2099-01-01T00:00:00Z' },
+  }))
+  let attempts = 0
+  await page.route('**/api/public/signature/pdf', async route => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toEqual({ token })
+    if (++attempts === 1) await route.fulfill({ status: 503 })
+    else await route.fulfill({ contentType: 'application/pdf', body: pdf })
+  })
+  await page.goto('/sign#' + token)
+  await expect(page).toHaveURL(/\/sign$/)
+  const button = page.getByRole('button', { name: 'Download PDF' })
+  await expect(page.getByRole('heading', { name: 'review.pdf' })).toBeVisible()
+  await button.click()
+  await expect(page.getByRole('alert')).toContainText('Could not download the PDF')
+  const pending = page.waitForEvent('download')
+  await button.click()
+  const download = await pending
+  expect(download.suggestedFilename()).toBe('review.pdf')
+  const output = testInfo.outputPath('review.pdf')
+  await download.saveAs(output)
+  expect(readFileSync(output)).toEqual(pdf)
+  await expect(page.getByRole('status')).toHaveText('PDF download started.')
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])
+})
 for (const viewport of sizes) {
   test(`private PDFs upload and download at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport)

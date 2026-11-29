@@ -88,6 +88,8 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(requestRecord.TokenHash, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Convert.FromHexString(token))));
             using var publicClient = Client();
             var inspectPath = "/api/public/signature/inspect";
+            const string pdfPath = "/api/public/signature/pdf";
+            Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(pdfPath, new { token = new string('A', 64) })).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(inspectPath, new { token = "invalid" })).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(inspectPath, new { token = new string('A', 64) })).StatusCode);
             var inspection = await publicClient.PostAsJsonAsync(inspectPath, new { token });
@@ -104,6 +106,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync(revokePath, null)).StatusCode);
             (await PostAsync(http, revokePath)).EnsureSuccessStatusCode();
             Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(inspectPath, new { token })).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(pdfPath, new { token })).StatusCode);
             var revokedAt = await db.SignatureRequests.Where(r => r.Id == prepared.Id).Select(r => r.RevokedAt).SingleAsync();
             (await PostAsync(http, revokePath)).EnsureSuccessStatusCode();
             Assert.Equal(revokedAt, await db.SignatureRequests.Where(r => r.Id == prepared.Id).Select(r => r.RevokedAt).SingleAsync());
@@ -116,7 +119,14 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             var expiredPayload = await db.EmailOutbox.AsNoTracking().Where(e => e.SignatureRequestId == expired).Select(e => e.EncryptedToken).SingleAsync();
             var expiredToken = scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>().CreateProtector("Lexora.SignatureEmailOutbox.v1").Unprotect(expiredPayload);
             Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(inspectPath, new { token = expiredToken })).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(pdfPath, new { token = expiredToken })).StatusCode);
             Assert.Equal(HttpStatusCode.Created, (await PostAsync(http, requestPath, recipient)).StatusCode);
+            var activePayload = await (from e in db.EmailOutbox
+                join r in db.SignatureRequests on e.SignatureRequestId equals r.Id
+                where r.DocumentId == document.Id && r.RevokedAt == null && r.ExpiresAt > WorkspaceFixture.SeedDate
+                select e.EncryptedToken).SingleAsync();
+            var activeToken = scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>()
+                .CreateProtector("Lexora.SignatureEmailOutbox.v1").Unprotect(activePayload);
             Assert.Equal(document.Id, Assert.Single((await http.GetFromJsonAsync<DocumentPage>(path + "?search=%20BRIEF%20"))!.Items).Id);
             Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path + "?search=absent"))!.Items);
             Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path + "?search=%25"))!.Items);
@@ -175,6 +185,12 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(document.Id, history.Items[2].Id);
             Assert.Equal(bytes, await http.GetByteArrayAsync(path + "/" + document.Id));
             Assert.Equal(newBytes, await http.GetByteArrayAsync(path + "/" + history.Items[0].Id));
+            using var publicPdf = await publicClient.PostAsJsonAsync(pdfPath, new { token = activeToken });
+            publicPdf.EnsureSuccessStatusCode();
+            Assert.Equal("application/pdf", publicPdf.Content.Headers.ContentType!.MediaType);
+            Assert.Equal("attachment", publicPdf.Content.Headers.ContentDisposition!.DispositionType);
+            Assert.True(publicPdf.Headers.CacheControl!.NoStore);
+            Assert.Equal(bytes, await publicPdf.Content.ReadAsByteArrayAsync());
             Assert.Equal(stored.Sha256, await db.Documents.Where(d => d.Id == document.Id).Select(d => d.Sha256).SingleAsync());
             Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, renamePath, new { name = "old.pdf" }, HttpMethod.Put)).StatusCode);
             var latest = (await http.GetFromJsonAsync<DocumentPage>(path + "?search=brief"))!;
@@ -182,6 +198,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.All((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, r => Assert.Equal(document.Id, r.DocumentId));
             Assert.Empty((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(path + "/" + history.Items[0].Id + "/signature-requests"))!);
             (await PostAsync(http, $"/api/matters/{matterId}/archive")).EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(pdfPath, new { token = activeToken })).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(versionPath)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await Upload(newBytes, true, versionPath)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await Upload(bytes)).StatusCode);

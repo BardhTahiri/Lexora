@@ -1,8 +1,10 @@
 # Lexora API
 
-## Public signature inspection
+## Public signature review
 
 `POST /api/public/signature/inspect` accepts `{ "token": "64 hexadecimal characters" }` without an Admin session or CSRF cookie. A valid token returns 200 with `signerName`, `documentName`, `version`, and `expiresAt`. Malformed, unknown, expired, revoked or archived links return the same 404. The endpoint disables caching and limits attempts by IP. The token belongs in the request body, not the URL path. The `/sign#TOKEN` page reads and immediately removes the fragment before calling this endpoint. Inspection does not mark the request Viewed or permit signing yet.
+
+`POST /api/public/signature/pdf` accepts the same JSON and checks the invitation again on every download. It returns 200 with the original `application/pdf` bytes as an attachment, including when later versions exist. It shares the inspection endpoint's 404 behavior, IP rate limit and no-store policy. Both endpoints reject invalid JSON with 400, oversized bodies with 413 and rate-limited requests with 429. Downloads read the current invitation and matter state and leave both unchanged.
 
 ## Signature request preparation
 

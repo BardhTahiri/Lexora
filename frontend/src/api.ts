@@ -19,9 +19,14 @@ export class ApiError extends Error {
   constructor(readonly status: number) { super(`Workspace request failed (${status})`) }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function fetchResponse(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch('/api/' + path, { credentials: 'same-origin', cache: 'no-store', ...init })
   if (!response.ok) throw new ApiError(response.status)
+  return response
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetchResponse(path, init)
   return response.status === 204 ? undefined as T : response.json() as Promise<T>
 }
 
@@ -37,6 +42,12 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 
 export const api = {
   inspectSignature: (token: string) => request<SignaturePreview>('public/signature/inspect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }),
+  signaturePdf: async (token: string) => {
+    const response = await fetchResponse('public/signature/pdf', {
+      method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+    })
+    return response.blob()
+  },
   signatureRequests: (matterId: string, id: string, signal: AbortSignal) => request<SignatureRequest[]>(`matters/${matterId}/documents/${id}/signature-requests`, { signal }),
   createSignatureRequest: (matterId: string, id: string, signerName: string, email: string) => write<SignatureRequest>(`matters/${matterId}/documents/${id}/signature-requests`, { signerName, email }),
   revokeSignatureRequest: (matterId: string, id: string, requestId: string) => write<void>(`matters/${matterId}/documents/${id}/signature-requests/${requestId}/revoke`),
