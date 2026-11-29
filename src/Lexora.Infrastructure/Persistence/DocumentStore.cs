@@ -1,0 +1,45 @@
+using Lexora.Application.Interfaces;
+using Lexora.Domain.DTOs;
+using Lexora.Domain.Matters;
+using Microsoft.EntityFrameworkCore;
+using PdfSharp.Pdf.IO;
+namespace Lexora.Infrastructure.Persistence;
+
+public class DocumentStore : IDocumentStore
+{
+    private readonly WorkspaceDb db;
+    public DocumentStore(WorkspaceDb db) { this.db = db; }
+    public async Task<bool> AddAsync(MatterDocument document, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var parent = await db.Matters.FromSqlInterpolated($"SELECT * FROM \"Matters\" WHERE \"Id\" = {document.MatterId} AND \"ArchivedAt\" IS NULL FOR UPDATE").AsNoTracking().ToListAsync(ct);
+        if (parent.Count == 0) return false;
+        db.Documents.Add(document);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return true;
+    }
+    public async Task<List<DocumentDetails>?> ListAsync(Guid matterId, int offset, CancellationToken ct)
+    {
+        if (!await db.Matters.AnyAsync(m => m.Id == matterId && m.ArchivedAt == null, ct)) return null;
+        return await db.Documents.Where(d => d.MatterId == matterId).OrderByDescending(d => d.CreatedAt).ThenBy(d => d.Id)
+            .Skip(offset).Take(26).Select(d => new DocumentDetails { Id = d.Id, Name = d.Name, Size = d.Content.Length, CreatedAt = d.CreatedAt }).ToListAsync(ct);
+    }
+    public Task<MatterDocument?> ReadAsync(Guid matterId, Guid id, CancellationToken ct) =>
+        db.Documents.AsNoTracking().SingleOrDefaultAsync(d => d.Id == id && d.MatterId == matterId && db.Matters.Any(m => m.Id == matterId && m.ArchivedAt == null), ct);
+}
+
+public class PdfValidator : IPdfValidator
+{
+    public bool IsValid(byte[] content)
+    {
+        if (content.Length < 8 || !content.AsSpan(0, 5).SequenceEqual("%PDF-"u8)) return false;
+        try
+        {
+            using var stream = new MemoryStream(content, false);
+            using var pdf = PdfReader.Open(stream, PdfDocumentOpenMode.Import);
+            return !pdf.SecuritySettings.IsEncrypted && pdf.PageCount is > 0 and <= 200;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { return false; }
+    }
+}

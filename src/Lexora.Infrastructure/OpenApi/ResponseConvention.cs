@@ -25,6 +25,9 @@ public class ResponseConvention : IApplicationModelConvention
                 "Matters.Search" => new ProducesResponseTypeAttribute(typeof(MatterPage), 200),
                 "MatterTasks.List" => new ProducesResponseTypeAttribute(typeof(MatterTaskPage), 200),
                 "MatterNotes.List" => new ProducesResponseTypeAttribute(typeof(MatterNotePage), 200),
+                "Documents.List" => new ProducesResponseTypeAttribute(typeof(DocumentPage), 200),
+                "Documents.Upload" => new ProducesResponseTypeAttribute(typeof(DocumentDetails), 201),
+                "Documents.Read" => new ProducesResponseTypeAttribute(typeof(byte[]), 200, "application/pdf"),
                 "MatterNotes.Create" => new ProducesResponseTypeAttribute(typeof(MatterNoteDetails), 201),
                 "MatterTasks.Create" => new ProducesResponseTypeAttribute(typeof(MatterTaskDetails), 201),
                 "MatterTasks.SetCompleted" => new ProducesResponseTypeAttribute(204),
@@ -36,7 +39,8 @@ public class ResponseConvention : IApplicationModelConvention
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 401));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 403));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ValidationProblemDetails), 400));
-            if (controller.ControllerName is "MatterTasks" or "MatterNotes" || key is "Clients.Rename" or "Matters.Open" or "Matters.Edit" or "Matters.Archive")
+            if (key == "Documents.Upload") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 413));
+            if (controller.ControllerName is "Documents" or "MatterTasks" or "MatterNotes" || key is "Clients.Rename" or "Matters.Open" or "Matters.Edit" or "Matters.Archive")
                 action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
             if (key == "Auth.Login")
                 action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 429));

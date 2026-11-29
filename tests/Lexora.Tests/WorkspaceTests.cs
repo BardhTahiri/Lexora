@@ -35,6 +35,75 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
     }
 
     [Fact]
+    public async Task Documents_require_session_and_csrf_preserve_bytes_and_scope_access()
+    {
+        using var http = Client();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync($"/api/matters/{Guid.NewGuid()}/documents")).StatusCode);
+        (await PostAsync(http, "/api/auth/login", new { email = DemoInitializer.Email, password = fixture.Password })).EnsureSuccessStatusCode();
+        var client = (await http.GetFromJsonAsync<List<ClientDetails>>("/api/clients"))!.First();
+        var opened = await PostAsync(http, $"/api/clients/{client.Id}/matters", new OpenMatterInput
+            { Title = "Document test", Practice = "Property", Summary = "Fictional review" });
+        opened.EnsureSuccessStatusCode();
+        var matterId = await opened.Content.ReadFromJsonAsync<Guid>();
+        var path = $"/api/matters/{matterId}/documents";
+        var bytes = DocumentTests.Pdf();
+        async Task<HttpResponseMessage> Upload(byte[] content, bool csrf = true)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, path);
+            if (csrf) request.Headers.Add("X-CSRF-Token", (await http.GetFromJsonAsync<CsrfToken>("/api/auth/csrf"))!.Token);
+            request.Content = new MultipartFormDataContent { { new ByteArrayContent(content), "file", "brief.pdf" } };
+            return await http.SendAsync(request);
+        }
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkspaceDb>();
+        try
+        {
+            Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path))!.Items);
+            Assert.Equal(HttpStatusCode.BadRequest, (await Upload(bytes, false)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await Upload("invalid"u8.ToArray())).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync(path + "?page=0")).StatusCode);
+            var uploaded = await Upload(bytes);
+            Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+            var document = (await uploaded.Content.ReadFromJsonAsync<DocumentDetails>())!;
+            var stored = await db.Documents.AsNoTracking().SingleAsync(d => d.Id == document.Id);
+            Assert.Equal(bytes, stored.Content);
+            Assert.Equal(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)), stored.Sha256);
+            Assert.Equal(document.Id, Assert.Single((await http.GetFromJsonAsync<DocumentPage>(path))!.Items).Id);
+            var preview = await http.GetAsync(path + "/" + document.Id);
+            Assert.Equal("application/pdf", preview.Content.Headers.ContentType!.MediaType);
+            Assert.True(preview.Headers.CacheControl!.NoStore);
+            Assert.Contains("sandbox", preview.Headers.GetValues("Content-Security-Policy").Single());
+            Assert.Equal(bytes, await preview.Content.ReadAsByteArrayAsync());
+            var download = await http.GetAsync(path + "/" + document.Id + "?download=true");
+            Assert.Equal("attachment", download.Content.Headers.ContentDisposition!.DispositionType);
+            Assert.Equal(bytes, await download.Content.ReadAsByteArrayAsync());
+            using var anonymous = Client();
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(path + "/" + document.Id)).StatusCode);
+            var otherId = await db.Matters.Where(m => m.Id != matterId && m.ArchivedAt == null).Select(m => m.Id).FirstAsync();
+            Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync($"/api/matters/{otherId}/documents/{document.Id}")).StatusCode);
+            for (var i = 0; i < 25; i++) db.Documents.Add(new MatterDocument { MatterId = matterId, Name = "earlier.pdf", Content = bytes, Sha256 = stored.Sha256, CreatedAt = WorkspaceFixture.SeedDate });
+            await db.SaveChangesAsync();
+            var first = (await http.GetFromJsonAsync<DocumentPage>(path))!;
+            var second = (await http.GetFromJsonAsync<DocumentPage>(path + "?page=2"))!;
+            Assert.Equal(25, first.Items.Count);
+            Assert.True(first.HasNext);
+            Assert.Single(second.Items);
+            Assert.False(second.HasNext);
+            Assert.Empty(first.Items.Select(d => d.Id).Intersect(second.Items.Select(d => d.Id)));
+            (await PostAsync(http, $"/api/matters/{matterId}/archive")).EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.NotFound, (await Upload(bytes)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path + "/" + document.Id)).StatusCode);
+            Assert.Equal(26, await db.Documents.CountAsync(d => d.MatterId == matterId));
+        }
+        finally
+        {
+            await db.Documents.Where(d => d.MatterId == matterId).ExecuteDeleteAsync();
+            await db.Matters.Where(m => m.Id == matterId).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
     public async Task Notes_record_session_author_and_persist_without_cross_matter_leaks()
     {
         using var http = Client();

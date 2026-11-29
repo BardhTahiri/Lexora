@@ -1,0 +1,9 @@
+using Lexora.Domain.ApiResponse;
+namespace Lexora.Application.Interfaces;
+
+public interface IDocumentService
+{
+    Task<ApiResponse> UploadAsync(Guid matterId, string name, Stream content, CancellationToken ct);
+    Task<ApiResponse> ListAsync(Guid matterId, int page, CancellationToken ct);
+    Task<ApiResponse> ReadAsync(Guid matterId, Guid id, bool download, CancellationToken ct);
+}
