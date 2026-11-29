@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
 
-const initialToken = window.location.hash.slice(1)
-if (window.location.hash) window.history.replaceState(null, '', window.location.pathname)
+// This module is imported by the workspace too. Only consume a fragment on /sign.
+const initialToken = window.location.pathname === '/sign' ? window.location.hash.slice(1) : ''
+if (window.location.pathname === '/sign' && window.location.hash)
+  window.history.replaceState(null, '', window.location.pathname)
 
 export function SignPreview() {
   const [token] = useState(initialToken)

@@ -155,3 +155,7 @@ Executed verification:
 - `git diff --check`: passed. Hosted GitHub checks await an authorized push.
 
 Limits: task title/date editing, deletion, assignees and reminders are outside this slice. Lists use offset pagination, so concurrent inserts can shift pages. The archive/write locking design has not had a dedicated concurrent-load test. Existing Compose installations must rebuild and run the initializer to apply the task migration and runtime grants (`docker compose up --build --wait app`). No commit, push, merge or deployment performed.
+
+### CI browser navigation repair — 29 November 2026
+
+The public signing page consumed URL fragments during module import, even on workspace routes. This erased the matter register and client directory selection after reload. Fragment consumption now runs only on `/sign`, and a browser regression test covers reload on both workspace pages. Frontend lint and build passed; the full Playwright suite passed against a rebuilt local Compose app. Hosted checks await a push.

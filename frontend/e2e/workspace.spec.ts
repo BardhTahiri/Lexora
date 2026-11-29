@@ -25,6 +25,17 @@ test('public review removes the token fragment and handles an unavailable link',
   await expect(page.getByRole('alert')).toContainText('unavailable or has expired')
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])
 })
+test('workspace navigation survives a reload', async ({ page }) => {
+  await signIn(page)
+  await page.getByRole('link', { name: 'Matter register', exact: true }).click()
+  await page.reload()
+  await expect(page).toHaveURL(/#register$/)
+  await expect(page.getByLabel('Title, reference or client')).toBeVisible()
+  await page.getByRole('link', { name: 'Clients', exact: true }).click()
+  await page.reload()
+  await expect(page).toHaveURL(/#clients$/)
+  await expect(page.getByLabel('Search clients')).toBeVisible()
+})
 for (const viewport of sizes) {
   test(`private PDFs upload and download at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport)
