@@ -27,6 +27,7 @@ public class ResponseConvention : IApplicationModelConvention
                 "MatterNotes.List" => new ProducesResponseTypeAttribute(typeof(MatterNotePage), 200),
                 "Documents.List" => new ProducesResponseTypeAttribute(typeof(DocumentPage), 200),
                 "SignatureRequests.List" => new ProducesResponseTypeAttribute(typeof(List<SignatureRequestDetails>), 200),
+                "PublicSignature.Inspect" => new ProducesResponseTypeAttribute(typeof(SignaturePreview), 200),
                 "SignatureRequests.Create" => new ProducesResponseTypeAttribute(typeof(SignatureRequestDetails), 201),
                 "SignatureRequests.Revoke" => new ProducesResponseTypeAttribute(204),
                 "Documents.History" => new ProducesResponseTypeAttribute(typeof(DocumentPage), 200),

@@ -7,6 +7,10 @@
 - [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
+Latest slice on `feature/public-signature-inspection`: anonymous token inspection for one exact PDF version, a public `/sign#TOKEN` review page, uniform 404 for invalid/expired/revoked links, IP rate limiting and fragment removal before the API call. The page shows metadata only. Next: email delivery and PDF review/signing actions. See ADR 0010. No migration or dependencies in this slice.
+
+Verification: Docker Release build had zero warnings/errors; all 40 backend tests passed against PostgreSQL, including valid, malformed, revoked and expired tokens. Frontend lint/build and 4 unit tests passed. One targeted Playwright test passed against an isolated fresh Compose stack with axe accessibility checks. `git diff --check` passed. A native Vitest run initially hit a Windows sandbox worker-spawn error; the approved rerun passed. Full browser regression and hosted CI were not rerun. No commit, push, merge or deployment.
+
 Latest slice on `feature/signature-link-outbox`: secure token generation and encrypted delivery staging. New requests store a 256-bit token hash; the encrypted raw token enters a one-row outbox atomically. Older prepared requests remain readable with null token hashes and require a later reissue path. No email is sent or public link exposed. Next: delivery worker and public token verification. See ADR 0009. Apply the migration with the initializer against the database used by your API.
 
 Verification: Docker Release build passed with zero warnings/errors; all 40 backend tests passed, including encrypted-token round trip, hash equality, duplicate request handling and transactional persistence. EF model-drift and `git diff --check` passed. No frontend changes or browser tests in this slice. Hosted CI and upgrade of an existing request database were not rerun. No commit, push, merge or deployment.
@@ -151,3 +155,7 @@ Executed verification:
 - `git diff --check`: passed. Hosted GitHub checks await an authorized push.
 
 Limits: task title/date editing, deletion, assignees and reminders are outside this slice. Lists use offset pagination, so concurrent inserts can shift pages. The archive/write locking design has not had a dedicated concurrent-load test. Existing Compose installations must rebuild and run the initializer to apply the task migration and runtime grants (`docker compose up --build --wait app`). No commit, push, merge or deployment performed.
+
+### CI browser navigation repair — 29 November 2026
+
+The public signing page consumed URL fragments during module import, even on workspace routes. This erased the matter register and client directory selection after reload. Fragment consumption now runs only on `/sign`, and a browser regression test covers reload on both workspace pages. Frontend lint and build passed; the full Playwright suite passed against a rebuilt local Compose app. Hosted checks await a push.

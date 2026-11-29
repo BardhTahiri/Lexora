@@ -86,6 +86,16 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             var token = scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>().CreateProtector("Lexora.SignatureEmailOutbox.v1").Unprotect(delivery.EncryptedToken);
             Assert.Equal(64, token.Length);
             Assert.Equal(requestRecord.TokenHash, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Convert.FromHexString(token))));
+            using var publicClient = Client();
+            var inspectPath = "/api/public/signature/inspect";
+            Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(inspectPath, new { token = "invalid" })).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(inspectPath, new { token = new string('A', 64) })).StatusCode);
+            var inspection = await publicClient.PostAsJsonAsync(inspectPath, new { token });
+            inspection.EnsureSuccessStatusCode();
+            var previewDetails = (await inspection.Content.ReadFromJsonAsync<SignaturePreview>())!;
+            Assert.Equal("Jordan Example", previewDetails.SignerName);
+            Assert.Equal(1, previewDetails.Version);
+            Assert.True(inspection.Headers.CacheControl!.NoStore);
             Assert.DoesNotContain(requestRecord.TokenHash, delivery.EncryptedToken);
             Assert.DoesNotContain("Jordan Example", delivery.EncryptedToken);
             Assert.Equal(1, await db.EmailOutbox.CountAsync(e => e.SignatureRequestId == prepared.Id));
@@ -93,6 +103,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             var revokePath = requestPath + "/" + prepared.Id + "/revoke";
             Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync(revokePath, null)).StatusCode);
             (await PostAsync(http, revokePath)).EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(inspectPath, new { token })).StatusCode);
             var revokedAt = await db.SignatureRequests.Where(r => r.Id == prepared.Id).Select(r => r.RevokedAt).SingleAsync();
             (await PostAsync(http, revokePath)).EnsureSuccessStatusCode();
             Assert.Equal(revokedAt, await db.SignatureRequests.Where(r => r.Id == prepared.Id).Select(r => r.RevokedAt).SingleAsync());
@@ -101,6 +112,10 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             await db.SignatureRequests.Where(r => r.DocumentId == document.Id && r.RevokedAt == null).ExecuteUpdateAsync(s => s
                 .SetProperty(r => r.CreatedAt, WorkspaceFixture.SeedDate.AddDays(-8)).SetProperty(r => r.ExpiresAt, WorkspaceFixture.SeedDate.AddDays(-1)));
             Assert.Contains((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, r => r.Status == "Expired");
+            var expired = await db.SignatureRequests.AsNoTracking().Where(r => r.DocumentId == document.Id && r.RevokedAt == null).Select(r => r.Id).SingleAsync();
+            var expiredPayload = await db.EmailOutbox.AsNoTracking().Where(e => e.SignatureRequestId == expired).Select(e => e.EncryptedToken).SingleAsync();
+            var expiredToken = scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>().CreateProtector("Lexora.SignatureEmailOutbox.v1").Unprotect(expiredPayload);
+            Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(inspectPath, new { token = expiredToken })).StatusCode);
             Assert.Equal(HttpStatusCode.Created, (await PostAsync(http, requestPath, recipient)).StatusCode);
             Assert.Equal(document.Id, Assert.Single((await http.GetFromJsonAsync<DocumentPage>(path + "?search=%20BRIEF%20"))!.Items).Id);
             Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path + "?search=absent"))!.Items);
