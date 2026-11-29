@@ -2,11 +2,13 @@
 
 ## Matter documents
 
+Optional `search` on the listing route matches a case-insensitive literal filename substring within the selected matter. Outer whitespace is trimmed; empty search returns all documents. Search is limited to 160 characters (400 otherwise), and filtering happens before pagination. Characters such as `%` and `_` are literal, not wildcards. Search reads metadata only, not PDF text.
+
 All routes require an Admin session and an active matter. Responses disable caching. POST additionally requires `X-CSRF-Token`.
 
 | Method | Route | Input | Success |
 | --- | --- | --- | --- |
-| GET | `/api/matters/{matterId}/documents` | `page`, default 1 | 200 `{ items, hasNext }`; items contain `id`, `name`, `size` (bytes), `createdAt` |
+| GET | `/api/matters/{matterId}/documents` | `page`, default 1; optional `search` | 200 `{ items, hasNext }`; items contain `id`, `name`, `size` (bytes), `createdAt` |
 | POST | `/api/matters/{matterId}/documents` | multipart/form-data field `file` | 201 document metadata |
 | GET | `/api/matters/{matterId}/documents/{id}` | optional `download=true` | 200 original application/pdf bytes; attachment filename when downloading |
 

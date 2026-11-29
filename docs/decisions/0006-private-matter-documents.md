@@ -9,3 +9,7 @@ Uploads lock the active parent matter before insertion, serializing with archive
 Only parseable, unencrypted PDFs with 1–200 pages are accepted. Parsing is not malware scanning or sanitization. No antivirus, isolated parsing worker, total storage quota or request idempotency is included. Retrying a lost-response upload can create duplicates. Parsing occurs in the API process; hostile decompression/CPU workloads require further hardening before accepting public uploads. Source bytes remain unchanged. Version grouping, document search/organization and signing follow in separate slices.
 
 PDFsharp 6.2.4 is pinned with System.Security.Cryptography.Pkcs 10.0.15 to avoid its older vulnerable transitive cryptography dependency.
+
+## Filename search follow-up
+
+Document listings now support bounded, case-insensitive filename search. Application validates and normalizes the search; Infrastructure escapes PostgreSQL LIKE metacharacters and filters before pagination. Matter scoping and archive checks remain unchanged. The UI resets pages when the query changes and clears filters after upload so the new file is visible. No schema or original-byte changes are needed. A larger collection may justify a search index; the current substring query is appropriate for the demo scale. PDF text indexing, folders and version grouping are separate work.

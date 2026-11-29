@@ -10,8 +10,8 @@ public class DocumentsController : ControllerBase
     private readonly IDocumentService documents;
     public DocumentsController(IDocumentService documents) { this.documents = documents; }
     [HttpGet]
-    public async Task<IActionResult> List(Guid matterId, CancellationToken ct, [FromQuery] int page = 1) =>
-        (await documents.ListAsync(matterId, page, ct)).ToActionResult();
+    public async Task<IActionResult> List(Guid matterId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] string? search = null) =>
+        (await documents.ListAsync(matterId, page, search, ct)).ToActionResult();
     [HttpPost, RequestSizeLimit(6 * 1024 * 1024), RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
     public async Task<IActionResult> Upload(Guid matterId, IFormFile file, CancellationToken ct)
     {

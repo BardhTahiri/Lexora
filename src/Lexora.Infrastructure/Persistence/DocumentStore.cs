@@ -19,10 +19,12 @@ public class DocumentStore : IDocumentStore
         await transaction.CommitAsync(ct);
         return true;
     }
-    public async Task<List<DocumentDetails>?> ListAsync(Guid matterId, int offset, CancellationToken ct)
+    public async Task<List<DocumentDetails>?> ListAsync(Guid matterId, int offset, string search, CancellationToken ct)
     {
         if (!await db.Matters.AnyAsync(m => m.Id == matterId && m.ArchivedAt == null, ct)) return null;
-        return await db.Documents.Where(d => d.MatterId == matterId).OrderByDescending(d => d.CreatedAt).ThenBy(d => d.Id)
+        // Escape LIKE metacharacters so filenames are searched literally.
+        var pattern = "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        return await db.Documents.Where(d => d.MatterId == matterId && EF.Functions.ILike(d.Name, pattern, "\\")).OrderByDescending(d => d.CreatedAt).ThenBy(d => d.Id)
             .Skip(offset).Take(26).Select(d => new DocumentDetails { Id = d.Id, Name = d.Name, Size = d.Content.Length, CreatedAt = d.CreatedAt }).ToListAsync(ct);
     }
     public Task<MatterDocument?> ReadAsync(Guid matterId, Guid id, CancellationToken ct) =>

@@ -69,6 +69,11 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(bytes, stored.Content);
             Assert.Equal(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)), stored.Sha256);
             Assert.Equal(document.Id, Assert.Single((await http.GetFromJsonAsync<DocumentPage>(path))!.Items).Id);
+            Assert.Equal(document.Id, Assert.Single((await http.GetFromJsonAsync<DocumentPage>(path + "?search=%20BRIEF%20"))!.Items).Id);
+            Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path + "?search=absent"))!.Items);
+            Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path + "?search=%25"))!.Items);
+            Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path + "?search=_"))!.Items);
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync(path + "?search=" + new string('a', 161))).StatusCode);
             var preview = await http.GetAsync(path + "/" + document.Id);
             Assert.Equal("application/pdf", preview.Content.Headers.ContentType!.MediaType);
             Assert.True(preview.Headers.CacheControl!.NoStore);
@@ -90,6 +95,10 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Single(second.Items);
             Assert.False(second.HasNext);
             Assert.Empty(first.Items.Select(d => d.Id).Intersect(second.Items.Select(d => d.Id)));
+            var filtered = (await http.GetFromJsonAsync<DocumentPage>(path + "?search=EARLIER"))!;
+            Assert.Equal(25, filtered.Items.Count);
+            Assert.False(filtered.HasNext);
+            Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path + "?search=earlier&page=2"))!.Items);
             (await PostAsync(http, $"/api/matters/{matterId}/archive")).EnsureSuccessStatusCode();
             Assert.Equal(HttpStatusCode.NotFound, (await Upload(bytes)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path)).StatusCode);

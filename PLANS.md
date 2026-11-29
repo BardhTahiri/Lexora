@@ -7,7 +7,17 @@
 - [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
-Latest slice: private matter PDF upload, listing, preview and download on `feature/matter-documents`. Originals and metadata persist atomically in PostgreSQL with hashes and UTC timestamps. Next small slice: document search/organization; version grouping follows in M3. Earlier entries below are historical delivery notes.
+Latest slice: filename search within a matter on `feature/document-search`. Search is validated in Application and executed in PostgreSQL before pagination. Next small slice: document organization; version grouping follows in M3. Earlier entries below are historical delivery notes.
+
+### M2: document filename search — 29 November 2026
+
+Added literal, case-insensitive filename search (160 characters maximum), clear-search control, no-match feedback and page reset when the query changes. Upload success clears the filter so the new PDF is visible. Existing auth, archive and download boundaries remain unchanged. No migration or dependency changes. API documentation and ADR 0006 describe the contract and simple query trade-off.
+
+Verification: all 40 backend tests passed against PostgreSQL; expanded coverage checks casing, trimming, no matches, literal wildcard characters, length validation and filtering before pagination. Release build passed with zero warnings/errors. Frontend lint/build and all 4 unit tests passed. Browser testing found Git had converted the PDF fixture to CRLF on Windows; PDF files are now marked binary and the fixture's original bytes restored. Browser verification continues below.
+
+Browser verification: all 3 targeted document tests passed at 375/768/1440px against an isolated Compose stack, covering no matches, case-insensitive filtering, clearing search and existing upload/download persistence. Axe checks passed and screenshots were visually inspected. The full 16-test browser suite was not rerun for this slice. `git diff --check` passed. Temporary test containers were removed with their volumes retained.
+
+Limits: filename search is scoped to the selected matter; no PDF text indexing, folders or cross-matter document directory in this slice. No commit, push, merge or deployment performed.
 
 ### M2: private matter PDFs — 29 November 2026
 

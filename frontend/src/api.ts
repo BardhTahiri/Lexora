@@ -33,7 +33,7 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 }
 
 export const api = {
-  documents: (id: string, page: number, signal: AbortSignal) => request<{ items: { id: string; name: string; size: number }[]; hasNext: boolean }>(`matters/${id}/documents?page=${page}`, { signal }),
+  documents: (id: string, page: number, search: string, signal: AbortSignal) => request<{ items: { id: string; name: string; size: number }[]; hasNext: boolean }>(`matters/${id}/documents?` + new URLSearchParams({ page: String(page), search }), { signal }),
   uploadDocument: async (id: string, file: File) => {
     const { token } = await request<{ token: string }>('auth/csrf')
     const body = new FormData(); body.append('file', file)
