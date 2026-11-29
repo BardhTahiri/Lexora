@@ -134,18 +134,31 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<Guid>("RootId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Sha256")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("RootId", "MatterId");
+
+                    b.HasIndex("RootId", "Version")
+                        .IsUnique();
 
                     b.HasIndex("MatterId", "CreatedAt", "Id");
 
                     b.ToTable("Documents", t =>
                         {
                             t.HasCheckConstraint("CK_Document_Size", "octet_length(\"Content\") > 0 AND octet_length(\"Content\") <= 5242880");
+
+                            t.HasCheckConstraint("CK_Document_Version", "(\"Version\" = 1 AND \"RootId\" = \"Id\") OR (\"Version\" > 1 AND \"RootId\" <> \"Id\")");
                         });
                 });
 
@@ -436,6 +449,13 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                     b.HasOne("Lexora.Domain.Matters.Matter", null)
                         .WithMany()
                         .HasForeignKey("MatterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Lexora.Domain.Matters.MatterDocument", null)
+                        .WithMany()
+                        .HasForeignKey("RootId", "MatterId")
+                        .HasPrincipalKey("Id", "MatterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -1,5 +1,6 @@
 export interface Admin { displayName: string; email: string }
 export interface ClientDetails { id: string; name: string }
+export interface DocumentDetails { id: string; name: string; size: number; version: number; createdAt: string }
 export interface MatterNote { id: string; body: string; authorName: string; createdAt: string }
 export interface MatterTask { id: string; title: string; dueDate: string | null; completedAt: string | null }
 export type OpenMatterInput = Pick<Matter, 'title' | 'practice' | 'summary' | 'priority' | 'deadline'>
@@ -34,11 +35,12 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 
 export const api = {
   renameDocument: (matterId: string, id: string, name: string) => write<void>(`matters/${matterId}/documents/${id}/name`, { name }, 'PUT'),
-  documents: (id: string, page: number, search: string, signal: AbortSignal) => request<{ items: { id: string; name: string; size: number }[]; hasNext: boolean }>(`matters/${id}/documents?` + new URLSearchParams({ page: String(page), search }), { signal }),
-  uploadDocument: async (id: string, file: File) => {
+  documents: (id: string, page: number, search: string, signal: AbortSignal) => request<{ items: DocumentDetails[]; hasNext: boolean }>(`matters/${id}/documents?` + new URLSearchParams({ page: String(page), search }), { signal }),
+  documentHistory: (matterId: string, id: string, page: number, signal: AbortSignal) => request<{ items: DocumentDetails[]; hasNext: boolean }>(`matters/${matterId}/documents/${id}/versions?page=${page}`, { signal }),
+  uploadDocument: async (id: string, file: File, previousId?: string) => {
     const { token } = await request<{ token: string }>('auth/csrf')
     const body = new FormData(); body.append('file', file)
-    return request(`matters/${id}/documents`, { method: 'POST', headers: { 'X-CSRF-Token': token }, body })
+    return request(`matters/${id}/documents${previousId ? `/${previousId}/versions` : ''}`, { method: 'POST', headers: { 'X-CSRF-Token': token }, body })
   },
   notes: (matterId: string, page: number, signal: AbortSignal) =>
     request<{ items: MatterNote[]; hasNext: boolean }>(`matters/${matterId}/notes?page=${page}`, { signal }),

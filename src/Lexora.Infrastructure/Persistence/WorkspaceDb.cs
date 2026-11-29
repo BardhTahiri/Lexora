@@ -24,6 +24,9 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
         {
             d.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);
             d.Property(x => x.Name).HasMaxLength(160);
+            d.HasIndex(x => new { x.RootId, x.Version }).IsUnique();
+            d.HasOne<MatterDocument>().WithMany().HasForeignKey(x => new { x.RootId, x.MatterId }).HasPrincipalKey(x => new { x.Id, x.MatterId }).OnDelete(DeleteBehavior.Restrict);
+            d.ToTable(t => t.HasCheckConstraint("CK_Document_Version", "(\"Version\" = 1 AND \"RootId\" = \"Id\") OR (\"Version\" > 1 AND \"RootId\" <> \"Id\")"));
             d.Property(x => x.Sha256).HasMaxLength(64);
             d.HasIndex(x => new { x.MatterId, x.CreatedAt, x.Id });
             d.ToTable(t => t.HasCheckConstraint("CK_Document_Size", "octet_length(\"Content\") > 0 AND octet_length(\"Content\") <= 5242880"));
