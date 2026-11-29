@@ -6,6 +6,7 @@ using Lexora.Domain.Matters;
 using Lexora.Infrastructure.Dashboard;
 using Lexora.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -80,6 +81,14 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal("Prepared", prepared.Status);
             Assert.Equal(document.Id, prepared.DocumentId);
             var requestRecord = await db.SignatureRequests.AsNoTracking().SingleAsync(r => r.Id == prepared.Id);
+            Assert.Equal(64, requestRecord.TokenHash!.Length);
+            var delivery = await db.EmailOutbox.AsNoTracking().SingleAsync(e => e.SignatureRequestId == prepared.Id);
+            var token = scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>().CreateProtector("Lexora.SignatureEmailOutbox.v1").Unprotect(delivery.EncryptedToken);
+            Assert.Equal(64, token.Length);
+            Assert.Equal(requestRecord.TokenHash, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Convert.FromHexString(token))));
+            Assert.DoesNotContain(requestRecord.TokenHash, delivery.EncryptedToken);
+            Assert.DoesNotContain("Jordan Example", delivery.EncryptedToken);
+            Assert.Equal(1, await db.EmailOutbox.CountAsync(e => e.SignatureRequestId == prepared.Id));
             Assert.Equal(TimeSpan.FromDays(7), requestRecord.ExpiresAt - requestRecord.CreatedAt);
             var revokePath = requestPath + "/" + prepared.Id + "/revoke";
             Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync(revokePath, null)).StatusCode);
@@ -171,6 +180,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
         }
         finally
         {
+            await db.EmailOutbox.Where(e => db.SignatureRequests.Any(r => r.Id == e.SignatureRequestId && r.MatterId == matterId)).ExecuteDeleteAsync();
             await db.SignatureRequests.Where(r => r.MatterId == matterId).ExecuteDeleteAsync();
             await db.Documents.Where(d => d.MatterId == matterId).ExecuteDeleteAsync();
             await db.Matters.Where(m => m.Id == matterId).ExecuteDeleteAsync();

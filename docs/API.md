@@ -2,6 +2,8 @@
 
 ## Signature request preparation
 
+Newly created requests also generate a 256-bit link token. Its SHA-256 hash is stored with the request and the encrypted raw token is staged atomically in `EmailOutbox`. Neither value appears in any API response. There is no public link or email delivery endpoint in this slice. Requests created before this migration have no token and need future reissue support.
+
 All routes require an Admin session and an active matter, and disable caching. POST requires `X-CSRF-Token`. The base route is `/api/matters/{matterId}/documents/{documentId}/signature-requests`; documentId identifies the exact PDF version.
 
 | Method | Route | Input | Success |

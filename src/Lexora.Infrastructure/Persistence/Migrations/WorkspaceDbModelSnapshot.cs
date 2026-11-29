@@ -41,6 +41,30 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Lexora.Domain.Matters.EmailOutbox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EncryptedToken")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("SignatureRequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SignatureRequestId")
+                        .IsUnique();
+
+                    b.ToTable("EmailOutbox");
+                });
+
             modelBuilder.Entity("Lexora.Domain.Matters.Matter", b =>
                 {
                     b.Property<Guid>("Id")
@@ -263,7 +287,14 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("TokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
 
                     b.HasIndex("DocumentId", "CreatedAt");
 
@@ -474,6 +505,15 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("Lexora.Domain.Matters.EmailOutbox", b =>
+                {
+                    b.HasOne("Lexora.Domain.Matters.SignatureRequest", null)
+                        .WithMany()
+                        .HasForeignKey("SignatureRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Lexora.Domain.Matters.Matter", b =>
