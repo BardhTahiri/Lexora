@@ -33,8 +33,9 @@ public class SignatureRequestService : ISignatureRequestService
     private static SignatureRequestDetails Details(SignatureRequest r, DateTimeOffset now) => new()
     {
         Id = r.Id, DocumentId = r.DocumentId, SignerName = r.SignerName, Email = r.Email, ExpiresAt = r.ExpiresAt,
-        SentAt = r.SentAt,
+        SentAt = r.SentAt, ViewedAt = r.ViewedAt,
         Status = r.RevokedAt.HasValue ? "Revoked" : r.ExpiresAt <= now ? "Expired"
-            : r.SentAt.HasValue ? "Sent" : r.DeliveryFailedAt.HasValue ? "Delivery failed" : "Prepared"
+            : r.ViewedAt.HasValue ? "Viewed" : r.SentAt.HasValue ? "Sent"
+            : r.DeliveryFailedAt.HasValue ? "Delivery failed" : "Prepared"
     };
 }

@@ -18,7 +18,9 @@ public class PublicSignatureService : IPublicSignatureService
             return new ErrorResponse("Link unavailable.", 404);
         var bytes = Convert.FromHexString(token);
         var hash = Convert.ToHexString(SHA256.HashData(bytes));
-        var found = await store.FindAsync(hash, clock.GetUtcNow(), download, ct);
+        var found = download
+            ? await DownloadResultAsync(hash, ct)
+            : await store.FindAsync(hash, clock.GetUtcNow(), false, ct);
         if (found is null || found.Value.Request.TokenHash is null ||
             !CryptographicOperations.FixedTimeEquals(Convert.FromHexString(found.Value.Request.TokenHash), Convert.FromHexString(hash)) ||
             found.Value.Request.RevokedAt.HasValue || found.Value.Request.ExpiresAt <= clock.GetUtcNow())
@@ -28,5 +30,12 @@ public class PublicSignatureService : IPublicSignatureService
 
         return new SuccessfulResponse(new SignaturePreview { SignerName = found.Value.Request.SignerName,
             DocumentName = found.Value.DocumentName, Version = found.Value.Version, ExpiresAt = found.Value.Request.ExpiresAt });
+    }
+
+    private async Task<(Lexora.Domain.Matters.SignatureRequest Request, string DocumentName, int Version, byte[]? Content)?> DownloadResultAsync(
+        string hash, CancellationToken ct)
+    {
+        var result = await store.DownloadAsync(hash, clock.GetUtcNow(), ct);
+        return result is null ? null : (result.Value.Request, result.Value.DocumentName, result.Value.Version, result.Value.Content);
     }
 }

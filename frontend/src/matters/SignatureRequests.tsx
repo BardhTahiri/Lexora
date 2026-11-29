@@ -34,6 +34,7 @@ export function SignatureRequests({ matterId, documentId, documentLabel }: { mat
       {requests.data.length === 0 ? <p>No signature requests for this version.</p> : <ul className="note-list">{requests.data.map(r => <li key={r.id}>
         <strong>{r.signerName}</strong><p>{r.email}</p><p>{r.status} · Expires {new Date(r.expiresAt).toLocaleString()}</p>
         {r.sentAt && <p>Sent {new Date(r.sentAt).toLocaleString()}</p>}
+        {r.viewedAt && <p>Viewed {new Date(r.viewedAt).toLocaleString()}</p>}
         {r.status === 'Delivery failed' && <p>Check the email address and mail settings, then revoke this request to prepare a replacement.</p>}
         {isActive(r.status) && <button className="secondary" disabled={pending} onClick={() => { create.reset(); revoke.mutate(r.id) }}>Revoke request for {r.signerName}</button>}
       </li>)}</ul>}

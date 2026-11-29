@@ -122,6 +122,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             var previewDetails = (await inspection.Content.ReadFromJsonAsync<SignaturePreview>())!;
             Assert.Equal("Jordan Example", previewDetails.SignerName);
             Assert.Equal(1, previewDetails.Version);
+            Assert.Null((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!.Single().ViewedAt);
             Assert.True(inspection.Headers.CacheControl!.NoStore);
             Assert.DoesNotContain(requestRecord.TokenHash, delivery.EncryptedToken);
             Assert.DoesNotContain("Jordan Example", delivery.EncryptedToken);
@@ -216,6 +217,10 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal("attachment", publicPdf.Content.Headers.ContentDisposition!.DispositionType);
             Assert.True(publicPdf.Headers.CacheControl!.NoStore);
             Assert.Equal(bytes, await publicPdf.Content.ReadAsByteArrayAsync());
+            var firstViewed = (await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!.Single(r => r.Status == "Viewed").ViewedAt;
+            Assert.NotNull(firstViewed);
+            (await publicClient.PostAsJsonAsync(pdfPath, new { token = activeToken })).EnsureSuccessStatusCode();
+            Assert.Equal(firstViewed, (await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!.Single(r => r.Status == "Viewed").ViewedAt);
             Assert.Equal(stored.Sha256, await db.Documents.Where(d => d.Id == document.Id).Select(d => d.Sha256).SingleAsync());
             Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, renamePath, new { name = "old.pdf" }, HttpMethod.Put)).StatusCode);
             var latest = (await http.GetFromJsonAsync<DocumentPage>(path + "?search=brief"))!;
@@ -252,7 +257,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(2, mailer.Attempts);
             Assert.Contains("https://lexora.example/sign#" + activeToken, mailer.Body);
             Assert.Empty(await db.EmailOutbox.AsNoTracking().ToListAsync());
-            var sent = Assert.Single((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, row => row.Status == "Sent");
+            var sent = Assert.Single((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, row => row.Status == "Viewed");
             Assert.Equal(deliveryClock.Now, sent.SentAt);
 
             var latestRequestPath = path + "/" + history.Items[0].Id + "/signature-requests";

@@ -154,7 +154,7 @@ public static class WorkspaceHosting
             GRANT SELECT, INSERT ON "SignatureRequests" TO lexora_app;
             GRANT SELECT, INSERT, DELETE ON "EmailOutbox" TO lexora_app;
             GRANT UPDATE ("Attempts", "NextAttemptAt") ON "EmailOutbox" TO lexora_app;
-            GRANT UPDATE ("RevokedAt", "SentAt", "DeliveryFailedAt") ON "SignatureRequests" TO lexora_app;
+            GRANT UPDATE ("RevokedAt", "SentAt", "ViewedAt", "DeliveryFailedAt") ON "SignatureRequests" TO lexora_app;
             GRANT UPDATE ("Name") ON "Documents" TO lexora_app;
             GRANT UPDATE ("CompletedAt") ON "MatterTasks" TO lexora_app;
             GRANT UPDATE ("ArchivedAt") ON "Matters" TO lexora_app;

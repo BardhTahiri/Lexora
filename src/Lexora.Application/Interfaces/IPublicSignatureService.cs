@@ -12,4 +12,6 @@ public interface IPublicSignatureStore
 {
     Task<(SignatureRequest Request, string DocumentName, int Version, byte[]? Content)?> FindAsync(
         string hash, DateTimeOffset now, bool includeContent, CancellationToken ct);
+    Task<(SignatureRequest Request, string DocumentName, int Version, byte[] Content)?> DownloadAsync(
+        string hash, DateTimeOffset now, CancellationToken ct);
 }
