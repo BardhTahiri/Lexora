@@ -18,6 +18,13 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 const sizes = [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]
+test('public review removes the token fragment and handles an unavailable link', async ({ page }) => {
+  await page.goto('/sign#' + 'A'.repeat(64))
+  await expect(page).toHaveURL(/\/sign$/)
+  await expect(page.getByRole('heading', { name: 'Document review' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('unavailable or has expired')
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])
+})
 for (const viewport of sizes) {
   test(`private PDFs upload and download at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport)

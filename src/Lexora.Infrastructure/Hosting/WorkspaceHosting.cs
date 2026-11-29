@@ -47,6 +47,8 @@ public static class WorkspaceHosting
         builder.Services.AddScoped<IDocumentService, DocumentService>();
         builder.Services.AddScoped<ISignatureRequestService, SignatureRequestService>();
         builder.Services.AddScoped<ISignatureRequestStore, SignatureRequestStore>();
+        builder.Services.AddScoped<IPublicSignatureService, PublicSignatureService>();
+        builder.Services.AddScoped<IPublicSignatureStore, PublicSignatureStore>();
         builder.Services.AddSingleton<IPdfValidator, PdfValidator>();
         builder.Services.AddScoped<IDashboardService, DashboardService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
@@ -97,6 +99,9 @@ public static class WorkspaceHosting
             options.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
                 ctx.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
                 { PermitLimit = 12, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            options.AddPolicy("public-link", ctx => RateLimitPartition.GetFixedWindowLimiter(
+                ctx.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
+                { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         });
         builder.Services.AddProblemDetails();
         // The built-in MVC antiforgery authorization filter is registered by ViewFeatures.

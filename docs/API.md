@@ -1,5 +1,9 @@
 # Lexora API
 
+## Public signature inspection
+
+`POST /api/public/signature/inspect` accepts `{ "token": "64 hexadecimal characters" }` without an Admin session or CSRF cookie. A valid token returns 200 with `signerName`, `documentName`, `version`, and `expiresAt`. Malformed, unknown, expired, revoked or archived links return the same 404. The endpoint disables caching and limits attempts by IP. The token belongs in the request body, not the URL path. The `/sign#TOKEN` page reads and immediately removes the fragment before calling this endpoint. Inspection does not mark the request Viewed or permit signing yet.
+
 ## Signature request preparation
 
 Newly created requests also generate a 256-bit link token. Its SHA-256 hash is stored with the request and the encrypted raw token is staged atomically in `EmailOutbox`. Neither value appears in any API response. There is no public link or email delivery endpoint in this slice. Requests created before this migration have no token and need future reissue support.

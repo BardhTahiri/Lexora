@@ -7,6 +7,7 @@ import { api, ApiError } from './api'
 import { Feedback } from './components/Feedback'
 import { SignIn } from './auth/SignIn'
 import { Workspace } from './dashboard/Workspace'
+import { SignPreview } from './signing/SignPreview'
 
 function endSession() {
   client.removeQueries({ queryKey: ['documents'] })
@@ -31,4 +32,4 @@ function App() {
   return session.data ? <Workspace admin={session.data} onLogout={endSession} />
     : <SignIn onSuccess={admin => { client.removeQueries({ queryKey: ['dashboard'] }); client.setQueryData(['session'], admin) }} />
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><QueryClientProvider client={client}><App /></QueryClientProvider></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><QueryClientProvider client={client}>{window.location.pathname === '/sign' ? <SignPreview /> : <App />}</QueryClientProvider></StrictMode>)

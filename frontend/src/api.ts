@@ -1,4 +1,5 @@
 export interface Admin { displayName: string; email: string }
+export interface SignaturePreview { signerName: string; documentName: string; version: number; expiresAt: string }
 export interface SignatureRequest { id: string; documentId: string; signerName: string; email: string; expiresAt: string; status: 'Prepared' | 'Expired' | 'Revoked' }
 export interface ClientDetails { id: string; name: string }
 export interface DocumentDetails { id: string; name: string; size: number; version: number; createdAt: string }
@@ -35,6 +36,7 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 }
 
 export const api = {
+  inspectSignature: (token: string) => request<SignaturePreview>('public/signature/inspect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }),
   signatureRequests: (matterId: string, id: string, signal: AbortSignal) => request<SignatureRequest[]>(`matters/${matterId}/documents/${id}/signature-requests`, { signal }),
   createSignatureRequest: (matterId: string, id: string, signerName: string, email: string) => write<SignatureRequest>(`matters/${matterId}/documents/${id}/signature-requests`, { signerName, email }),
   revokeSignatureRequest: (matterId: string, id: string, requestId: string) => write<void>(`matters/${matterId}/documents/${id}/signature-requests/${requestId}/revoke`),
