@@ -1,5 +1,17 @@
 # Lexora API
 
+## Signature request preparation
+
+All routes require an Admin session and an active matter, and disable caching. POST requires `X-CSRF-Token`. The base route is `/api/matters/{matterId}/documents/{documentId}/signature-requests`; documentId identifies the exact PDF version.
+
+| Method | Route | Input | Success |
+| --- | --- | --- | --- |
+| GET | Base route | None | 200 array of latest 25 requests, newest first with ID tie-breaker |
+| POST | Base route | `{ signerName, email }` | 201 request details |
+| POST | Base route + `/{id}/revoke` | None | 204; repeated revocation preserves its timestamp |
+
+Details contain `id`, `documentId`, `signerName`, `email`, `expiresAt`, and `status` (Prepared, Expired, Revoked). Names are trimmed, required, limited to 120 characters; email is trimmed, syntax-validated and limited to 254 characters. Control characters are rejected. Expiry is seven days from server UTC creation. Invalid input returns 400, wrong/missing/archived parent returns 404, an existing active request for this version returns 409. A missing session returns 401; a non-Admin returns 403. Preparing sends no email and generates no public access link.
+
 ## Matter documents
 
 ### Version history

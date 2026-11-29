@@ -26,6 +26,9 @@ public class ResponseConvention : IApplicationModelConvention
                 "MatterTasks.List" => new ProducesResponseTypeAttribute(typeof(MatterTaskPage), 200),
                 "MatterNotes.List" => new ProducesResponseTypeAttribute(typeof(MatterNotePage), 200),
                 "Documents.List" => new ProducesResponseTypeAttribute(typeof(DocumentPage), 200),
+                "SignatureRequests.List" => new ProducesResponseTypeAttribute(typeof(List<SignatureRequestDetails>), 200),
+                "SignatureRequests.Create" => new ProducesResponseTypeAttribute(typeof(SignatureRequestDetails), 201),
+                "SignatureRequests.Revoke" => new ProducesResponseTypeAttribute(204),
                 "Documents.History" => new ProducesResponseTypeAttribute(typeof(DocumentPage), 200),
                 "Documents.UploadVersion" => new ProducesResponseTypeAttribute(typeof(DocumentDetails), 201),
                 "Documents.Rename" => new ProducesResponseTypeAttribute(204),
@@ -39,6 +42,8 @@ public class ResponseConvention : IApplicationModelConvention
             };
             if (success is not null) action.Filters.Add(success);
             if (key == "Auth.Csrf") continue;
+            if (controller.ControllerName == "SignatureRequests") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
+            if (key == "SignatureRequests.Create") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 409));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 401));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 403));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ValidationProblemDetails), 400));
