@@ -12,6 +12,7 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
     }
 
     public DbSet<Client> Clients => Set<Client>();
+    public DbSet<MatterDocument> Documents => Set<MatterDocument>();
     public DbSet<Matter> Matters => Set<Matter>();
     public DbSet<MatterTask> MatterTasks => Set<MatterTask>();
     public DbSet<MatterNote> MatterNotes => Set<MatterNote>();
@@ -19,6 +20,14 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<MatterDocument>(d =>
+        {
+            d.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);
+            d.Property(x => x.Name).HasMaxLength(160);
+            d.Property(x => x.Sha256).HasMaxLength(64);
+            d.HasIndex(x => new { x.MatterId, x.CreatedAt, x.Id });
+            d.ToTable(t => t.HasCheckConstraint("CK_Document_Size", "octet_length(\"Content\") > 0 AND octet_length(\"Content\") <= 5242880"));
+        });
         model.Entity<MatterNote>(n =>
         {
             n.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);

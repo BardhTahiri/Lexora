@@ -224,6 +224,9 @@ dialog dd { font-weight: 600; font-size: 13px; margin: 3px 0 0; }
 .task-pages { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; justify-content: space-between; }
 .matter-notes { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .matter-notes h3 { margin: 0; }
+.matter-documents input[type="file"] { display: block; max-width: 100%; margin: .5rem 0 1rem; font: inherit; }
+.matter-documents .note-list { overflow-wrap: anywhere; }
+.matter-documents a { display: inline-block; padding: .4rem 0; }
 .matter-notes label { display: block; font-size: .875rem; font-weight: 600; margin-bottom: .5rem; }
 .matter-notes textarea { display: block; width: 100%; resize: vertical; min-height: 100px; padding: 10px; border: 1px solid #879486; border-radius: 6px; font: inherit; font-size: 16px; }
 .note-form-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-top: .5rem; }

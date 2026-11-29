@@ -43,6 +43,9 @@ public static class WorkspaceHosting
         builder.Services.AddScoped<IMatterTaskStore, MatterTaskStore>();
         builder.Services.AddScoped<IMatterNoteService, MatterNoteService>();
         builder.Services.AddScoped<IMatterNoteStore, MatterNoteStore>();
+        builder.Services.AddScoped<IDocumentStore, DocumentStore>();
+        builder.Services.AddScoped<IDocumentService, DocumentService>();
+        builder.Services.AddSingleton<IPdfValidator, PdfValidator>();
         builder.Services.AddScoped<IDashboardService, DashboardService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
         builder.Services.AddScoped<IIdentitySession, AdminSession>();
@@ -132,6 +135,7 @@ public static class WorkspaceHosting
             GRANT INSERT ON "Matters" TO lexora_app;
             GRANT SELECT, INSERT ON "MatterTasks" TO lexora_app;
             GRANT SELECT, INSERT ON "MatterNotes" TO lexora_app;
+            GRANT SELECT, INSERT ON "Documents" TO lexora_app;
             GRANT UPDATE ("CompletedAt") ON "MatterTasks" TO lexora_app;
             GRANT UPDATE ("ArchivedAt") ON "Matters" TO lexora_app;
             GRANT UPDATE ("Title", "Practice", "Summary", "Status", "Priority", "Deadline") ON "Matters" TO lexora_app;

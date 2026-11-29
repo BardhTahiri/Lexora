@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 let lastSignIn = 0
 async function signIn(page: Page) {
@@ -17,6 +19,39 @@ async function signIn(page: Page) {
 }
 const sizes = [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]
 for (const viewport of sizes) {
+  test(`private PDFs upload and download at ${viewport.width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Matter register', exact: true }).click()
+    await page.getByLabel('Title, reference or client').fill('Harborline lease renewal')
+    await page.getByRole('button', { name: 'Harborline lease renewal', exact: true }).click()
+    const section = page.getByRole('region', { name: 'Documents', exact: true })
+    const name = `Fictional-brief-${crypto.randomUUID()}.pdf`
+    const bytes = readFileSync(fileURLToPath(new URL('./fixtures/brief.pdf', import.meta.url)))
+    await section.getByLabel('PDF file').setInputFiles({ name: 'invalid.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') })
+    await section.getByRole('button', { name: 'Upload PDF' }).click()
+    await expect(section.getByRole('alert')).toContainText('valid unencrypted PDF')
+    await section.getByLabel('PDF file').setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes })
+    await section.getByRole('button', { name: 'Upload PDF' }).click()
+    await expect(section.getByRole('status')).toHaveText('PDF uploaded.')
+    await page.reload()
+    await page.getByRole('button', { name: 'Harborline lease renewal', exact: true }).click()
+    const link = section.getByRole('link', { name: `Download ${name}`, exact: true })
+    await expect(link).toBeVisible()
+    const preview = section.getByRole('link', { name: `Preview ${name} (opens new tab)`, exact: true })
+    expect(await preview.getAttribute('target')).toBe('_blank')
+    const response = await page.request.get((await preview.getAttribute('href'))!)
+    expect(response.headers()['content-type']).toBe('application/pdf')
+    expect(await response.body()).toEqual(bytes)
+    const pending = page.waitForEvent('download')
+    await link.click()
+    const download = await pending
+    expect(download.suggestedFilename()).toBe(name)
+    expect(readFileSync((await download.path())!)).toEqual(bytes)
+    await section.scrollIntoViewIfNeeded()
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])
+    await page.screenshot({ path: testInfo.outputPath('documents.png') })
+  })
   test(`internal notes persist as text at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport)
     await signIn(page)

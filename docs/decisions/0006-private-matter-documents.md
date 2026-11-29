@@ -1,0 +1,11 @@
+# Private matter PDFs
+
+Each upload creates a new document with a random ID, original bytes, SHA-256 and server UTC creation time. The Application service validates names and bounds reads to 5 MiB; Infrastructure parses PDFs with PDFsharp and persists them. Controllers handle HTTP only. Existing SuccessfulResponse/ErrorResponse classes remain the service contract.
+
+For this bounded demo, PostgreSQL bytea keeps bytes and metadata in one transaction. This avoids orphan files and separate storage recovery. It increases database and backup size; larger workloads should move bytes to private object storage. The existing files volume is not used by this slice.
+
+Uploads lock the active parent matter before insertion, serializing with archive. Runtime database access permits only SELECT/INSERT on documents. No API overwrites or deletes originals. Lists fetch metadata only, in 25-item pages. Every read checks the Admin session and active parent matter; uploads additionally require CSRF. Download responses disable caching. Preview opens the browser's PDF viewer in a new tab with sandbox CSP; browser support varies, so download remains available.
+
+Only parseable, unencrypted PDFs with 1–200 pages are accepted. Parsing is not malware scanning or sanitization. No antivirus, isolated parsing worker, total storage quota or request idempotency is included. Retrying a lost-response upload can create duplicates. Parsing occurs in the API process; hostile decompression/CPU workloads require further hardening before accepting public uploads. Source bytes remain unchanged. Version grouping, document search/organization and signing follow in separate slices.
+
+PDFsharp 6.2.4 is pinned with System.Security.Cryptography.Pkcs 10.0.15 to avoid its older vulnerable transitive cryptography dependency.

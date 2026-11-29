@@ -1,0 +1,43 @@
+import { useEffect, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, ApiError } from '../api'
+
+export function MatterDocuments({ matterId }: { matterId: string }) {
+  const [page, setPage] = useState(1)
+  const [message, setMessage] = useState('')
+  const form = useRef<HTMLFormElement>(null)
+  const cache = useQueryClient()
+  const query = useQuery({ queryKey: ['documents', matterId, page], queryFn: ({ signal }) => api.documents(matterId, page, signal) })
+  const upload = useMutation({ mutationFn: (file: File) => api.uploadDocument(matterId, file),
+    onSuccess: async () => { form.current?.reset(); setPage(1); setMessage('PDF uploaded.'); await cache.invalidateQueries({ queryKey: ['documents', matterId] }) } })
+  const error = upload.error ?? query.error
+  useEffect(() => {
+    if (error instanceof ApiError && error.status === 401) void cache.invalidateQueries({ queryKey: ['session'] })
+  }, [error, cache])
+  return <section className="matter-notes matter-documents" aria-labelledby="documents-title">
+    <h3 id="documents-title">Documents</h3>
+    <p>PDF only, up to 5 MiB and 200 pages. Password-protected files are not supported.</p>
+    <form ref={form} onSubmit={event => {
+      event.preventDefault(); setMessage('')
+      const file = new FormData(event.currentTarget).get('file')
+      if (!(file instanceof File) || file.size === 0 || file.size > 5242880) { setMessage('Choose a PDF between 1 byte and 5 MiB.'); return }
+      upload.mutate(file)
+    }}>
+      <label>PDF file<input name="file" type="file" accept=".pdf,application/pdf" required disabled={upload.isPending} /></label>
+      <button className="primary" disabled={upload.isPending}>{upload.isPending ? 'Uploading…' : 'Upload PDF'}</button>
+    </form>
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert">{error instanceof ApiError && [400, 413].includes(error.status) ? 'Check the file: it must be a valid unencrypted PDF within the limits above.' : 'Could not access documents. The matter may be archived, or the connection failed.'}</p>}
+    {query.isPending ? <p>Loading documents…</p> : query.isError ? <button className="secondary" onClick={() => void query.refetch()}>Retry documents</button> : <>
+      {query.data.items.length === 0 ? <p>No documents on this page.</p> : <ul className="note-list">{query.data.items.map(d => <li key={d.id}>
+        <div><strong>{d.name}</strong><p>{Math.ceil(d.size / 1024)} KiB</p></div>
+        <div><a aria-label={`Preview ${d.name} (opens new tab)`} href={`/api/matters/${matterId}/documents/${d.id}`} target="_blank" rel="noopener noreferrer">Preview ↗</a>{' · '}
+          <a aria-label={`Download ${d.name}`} href={`/api/matters/${matterId}/documents/${d.id}?download=true`}>Download</a></div>
+      </li>)}</ul>}
+      {(page > 1 || query.data.hasNext) && <nav className="task-pages" aria-label="Document pages">
+        <button className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous documents</button>
+        <span>Page {page}</span><button className="secondary" disabled={!query.data.hasNext} onClick={() => setPage(page + 1)}>Next documents</button>
+      </nav>}
+    </>}
+  </section>
+}

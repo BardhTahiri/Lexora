@@ -9,6 +9,7 @@ import { SignIn } from './auth/SignIn'
 import { Workspace } from './dashboard/Workspace'
 
 function endSession() {
+  client.removeQueries({ queryKey: ['documents'] })
   client.removeQueries({ queryKey: ['notes'] })
   client.removeQueries({ queryKey: ['tasks'] })
   client.removeQueries({ queryKey: ['matters'] })

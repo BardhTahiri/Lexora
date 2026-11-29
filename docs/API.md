@@ -1,4 +1,16 @@
-# Milestone 1 API
+# Lexora API
+
+## Matter documents
+
+All routes require an Admin session and an active matter. Responses disable caching. POST additionally requires `X-CSRF-Token`.
+
+| Method | Route | Input | Success |
+| --- | --- | --- | --- |
+| GET | `/api/matters/{matterId}/documents` | `page`, default 1 | 200 `{ items, hasNext }`; items contain `id`, `name`, `size` (bytes), `createdAt` |
+| POST | `/api/matters/{matterId}/documents` | multipart/form-data field `file` | 201 document metadata |
+| GET | `/api/matters/{matterId}/documents/{id}` | optional `download=true` | 200 original application/pdf bytes; attachment filename when downloading |
+
+Files must have a .pdf filename (maximum 160 characters after removing path components), contain a parseable unencrypted PDF with 1–200 pages, and be at most 5 MiB. Upload bodies have a 6 MiB transport limit to allow multipart overhead. Invalid files/pages return 400, oversized files 413, missing/archived matter or wrong document parent 404, missing session 401, non-Admin session 403. Lists sort newest first with ID tie-breaker. Originals are retained without edit/delete endpoints. See ADR 0006 for storage and security limitations.
 
 ## Internal notes
 

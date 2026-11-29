@@ -7,7 +7,15 @@
 - [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
-Latest slice: internal matter notes are implemented and verified on `feature/matter-notes`, ready for review. Admins can add and read notes with server-recorded author and UTC timestamps. Notes are retained as written, with pagination and failed-save recovery. Next small slice: private PDF upload and preview. Earlier entries below are historical delivery notes.
+Latest slice: private matter PDF upload, listing, preview and download on `feature/matter-documents`. Originals and metadata persist atomically in PostgreSQL with hashes and UTC timestamps. Next small slice: document search/organization; version grouping follows in M3. Earlier entries below are historical delivery notes.
+
+### M2: private matter PDFs — 29 November 2026
+
+Thin controllers delegate validation and response selection to DocumentService. Infrastructure parses PDFs and stores immutable originals, limited to 5 MiB and 200 pages. Uploads require Admin authentication and CSRF; downloads check the parent matter and disable caching. Archived matters reject access. UI includes pending, empty, error and retry states with paged listings. See API contracts and ADR 0006.
+
+Verification: Docker Release build passed with zero warnings/errors; all 40 backend tests passed, including real PostgreSQL/HTTP persistence, byte/hash equality, CSRF, parent isolation, pagination and archived access. Frontend lint/build and all 4 unit tests passed. EF model-drift check passed. NuGet and npm audits reported no known vulnerabilities. All 16 Playwright tests passed against an isolated Compose stack, including invalid PDF recovery, persistence and exact-byte downloads at 375/768/1440px. Axe checks passed and screenshots were inspected at all three sizes. Fresh initialization and existing Compose database upgrade succeeded. `git diff --check` passed. The temporary test stack was stopped; its volumes retained. Hosted CI awaits an authorized push.
+
+Limits: browser-native preview support varies; downloads remain available. No malware scanning, parser process isolation, storage quotas, duplicate-upload idempotency, version grouping or document search yet. PostgreSQL storage simplifies atomic writes but increases database/backup size. Native users must stop the API, run `dotnet run --project src/Lexora.Api -- --initialize` with their database settings, then restart. Compose users run `docker compose up --build --wait app`. No commit, push, merge or external deployment performed.
 
 ### M2: internal matter notes — 29 November 2026
 

@@ -9,6 +9,8 @@ public static class ApiResponseExtensions
     {
         if (response is SuccessfulResponse success)
         {
+            if (success.Data is Lexora.Domain.DTOs.PdfContent pdf)
+                return new FileContentResult(pdf.Bytes, "application/pdf") { FileDownloadName = pdf.DownloadName, EnableRangeProcessing = true };
             if (success.StatusCode == 204) return new NoContentResult();
             return new ObjectResult(success.Data) { StatusCode = success.StatusCode };
         }
