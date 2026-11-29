@@ -13,6 +13,7 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
 
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<SignatureRequest> SignatureRequests => Set<SignatureRequest>();
+    public DbSet<EmailOutbox> EmailOutbox => Set<EmailOutbox>();
     public DbSet<MatterDocument> Documents => Set<MatterDocument>();
     public DbSet<Matter> Matters => Set<Matter>();
     public DbSet<MatterTask> MatterTasks => Set<MatterTask>();
@@ -26,8 +27,15 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
             r.HasOne<MatterDocument>().WithMany().HasForeignKey(x => new { x.DocumentId, x.MatterId }).HasPrincipalKey(x => new { x.Id, x.MatterId }).OnDelete(DeleteBehavior.Restrict);
             r.Property(x => x.SignerName).HasMaxLength(120);
             r.Property(x => x.Email).HasMaxLength(254);
+            r.Property(x => x.TokenHash).HasMaxLength(64);
+            r.HasIndex(x => x.TokenHash).IsUnique();
             r.HasIndex(x => new { x.DocumentId, x.CreatedAt });
             r.ToTable(t => t.HasCheckConstraint("CK_SignatureRequest_Expiry", "\"ExpiresAt\" > \"CreatedAt\""));
+        });
+        model.Entity<EmailOutbox>(e =>
+        {
+            e.HasOne<SignatureRequest>().WithMany().HasForeignKey(x => x.SignatureRequestId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.SignatureRequestId).IsUnique();
         });
         model.Entity<MatterDocument>(d =>
         {

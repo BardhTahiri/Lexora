@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
 using Lexora.Application.Interfaces;
 using Lexora.Domain.ApiResponse;
 using Lexora.Domain.DTOs;
@@ -17,8 +18,9 @@ public class SignatureRequestService : ISignatureRequestService
         if (name.Length is < 1 or > 120 || name.Any(char.IsControl) || email.Length > 254 || email.Any(char.IsControl) || !new EmailAddressAttribute().IsValid(email))
             return new ErrorResponse("Enter a signer name up to 120 characters and a valid email address.");
         var now = clock.GetUtcNow();
-        var request = new SignatureRequest { MatterId = matterId, DocumentId = documentId, SignerName = name, Email = email, CreatedAt = now, ExpiresAt = now.AddDays(7) };
-        var status = await store.CreateAsync(request, ct);
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var request = new SignatureRequest { MatterId = matterId, DocumentId = documentId, SignerName = name, Email = email, CreatedAt = now, ExpiresAt = now.AddDays(7), TokenHash = Convert.ToHexString(SHA256.HashData(Convert.FromHexString(token))) };
+        var status = await store.CreateAsync(request, token, ct);
         return status == 201 ? new SuccessfulResponse(Details(request, now), 201) : new ErrorResponse(status == 409 ? "This version already has an active request." : "Document not found or matter archived.", status);
     }
     public async Task<ApiResponse> ListAsync(Guid matterId, Guid documentId, CancellationToken ct)

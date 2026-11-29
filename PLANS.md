@@ -7,6 +7,10 @@
 - [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
+Latest slice on `feature/signature-link-outbox`: secure token generation and encrypted delivery staging. New requests store a 256-bit token hash; the encrypted raw token enters a one-row outbox atomically. Older prepared requests remain readable with null token hashes and require a later reissue path. No email is sent or public link exposed. Next: delivery worker and public token verification. See ADR 0009. Apply the migration with the initializer against the database used by your API.
+
+Verification: Docker Release build passed with zero warnings/errors; all 40 backend tests passed, including encrypted-token round trip, hash equality, duplicate request handling and transactional persistence. EF model-drift and `git diff --check` passed. No frontend changes or browser tests in this slice. Hosted CI and upgrade of an existing request database were not rerun. No commit, push, merge or deployment.
+
 Signature-request delivery checks: all 3 targeted document/request browser tests passed at 375/768/1440px, including prepare, revoke and persisted status after reload. Axe checks passed and screenshots were inspected at all three widths. Fresh initialization and migration of the previous isolated version-history database succeeded. EF model-drift and diff checks passed. The full browser regression suite was not rerun. Temporary stacks were stopped with volumes retained. Nothing committed, pushed, merged or deployed.
 
 To run this slice: `docker compose up --build --wait app`, or stop the native API and run `dotnet run --project src/Lexora.Api -- --initialize` with its local database settings before restarting. The initializer applies the SignatureRequests migration and runtime permissions.
