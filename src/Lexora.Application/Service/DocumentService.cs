@@ -35,10 +35,12 @@ public class DocumentService : IDocumentService
         return new SuccessfulResponse(new DocumentDetails { Id = document.Id, Name = name, Size = bytes.Length, CreatedAt = document.CreatedAt }, 201);
     }
 
-    public async Task<ApiResponse> ListAsync(Guid matterId, int page, CancellationToken ct)
+    public async Task<ApiResponse> ListAsync(Guid matterId, int page, string? search, CancellationToken ct)
     {
+        search = search?.Trim() ?? "";
+        if (search.Length > 160) return new ErrorResponse("Search must be at most 160 characters.");
         if (page < 1 || page > 85000000) return new ErrorResponse("Invalid page.");
-        var rows = await store.ListAsync(matterId, (page - 1) * 25, ct);
+        var rows = await store.ListAsync(matterId, (page - 1) * 25, search, ct);
         if (rows is null) return new ErrorResponse("Matter not found or archived.", 404);
         var more = rows.Count > 25;
         if (more) rows.RemoveAt(25);

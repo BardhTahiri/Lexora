@@ -67,7 +67,7 @@ public class DocumentTests
         public MatterDocument? Document { get; private set; }
         public Task<bool> AddAsync(MatterDocument document, CancellationToken ct)
         { Document = document; return Task.FromResult(true); }
-        public Task<List<DocumentDetails>?> ListAsync(Guid matterId, int offset, CancellationToken ct) => throw new NotImplementedException();
+        public Task<List<DocumentDetails>?> ListAsync(Guid matterId, int offset, string search, CancellationToken ct) => throw new NotImplementedException();
         public Task<MatterDocument?> ReadAsync(Guid matterId, Guid id, CancellationToken ct) => throw new NotImplementedException();
     }
 }
