@@ -47,9 +47,9 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
         var matterId = await opened.Content.ReadFromJsonAsync<Guid>();
         var path = $"/api/matters/{matterId}/documents";
         var bytes = DocumentTests.Pdf();
-        async Task<HttpResponseMessage> Upload(byte[] content, bool csrf = true)
+        async Task<HttpResponseMessage> Upload(byte[] content, bool csrf = true, string? target = null)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, path);
+            using var request = new HttpRequestMessage(HttpMethod.Post, target ?? path);
             if (csrf) request.Headers.Add("X-CSRF-Token", (await http.GetFromJsonAsync<CsrfToken>("/api/auth/csrf"))!.Token);
             request.Content = new MultipartFormDataContent { { new ByteArrayContent(content), "file", "brief.pdf" } };
             return await http.SendAsync(request);
@@ -107,11 +107,32 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(25, filtered.Items.Count);
             Assert.False(filtered.HasNext);
             Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path + "?search=earlier&page=2"))!.Items);
+            var versionPath = path + "/" + document.Id + "/versions";
+            Assert.Equal(HttpStatusCode.BadRequest, (await Upload(bytes, false, versionPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await Upload("invalid"u8.ToArray(), true, versionPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await Upload(bytes, true, $"/api/matters/{otherId}/documents/{document.Id}/versions")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync($"/api/matters/{otherId}/documents/{document.Id}/versions")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync(versionPath + "?page=0")).StatusCode);
+            var newBytes = DocumentTests.Pdf(2);
+            var concurrent = await Task.WhenAll(Upload(newBytes, true, versionPath), Upload(newBytes, true, versionPath));
+            foreach (var result in concurrent) Assert.Equal(HttpStatusCode.Created, result.StatusCode);
+            var history = (await http.GetFromJsonAsync<DocumentPage>(versionPath))!;
+            Assert.Equal(new[] { 3, 2, 1 }, history.Items.Select(v => v.Version));
+            Assert.False(history.HasNext);
+            Assert.Equal(document.Id, history.Items[2].Id);
+            Assert.Equal(bytes, await http.GetByteArrayAsync(path + "/" + document.Id));
+            Assert.Equal(newBytes, await http.GetByteArrayAsync(path + "/" + history.Items[0].Id));
+            Assert.Equal(stored.Sha256, await db.Documents.Where(d => d.Id == document.Id).Select(d => d.Sha256).SingleAsync());
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, renamePath, new { name = "old.pdf" }, HttpMethod.Put)).StatusCode);
+            var latest = (await http.GetFromJsonAsync<DocumentPage>(path + "?search=brief"))!;
+            Assert.Equal(history.Items[0].Id, Assert.Single(latest.Items).Id);
             (await PostAsync(http, $"/api/matters/{matterId}/archive")).EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(versionPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await Upload(newBytes, true, versionPath)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await Upload(bytes)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path + "/" + document.Id)).StatusCode);
-            Assert.Equal(26, await db.Documents.CountAsync(d => d.MatterId == matterId));
+            Assert.Equal(28, await db.Documents.CountAsync(d => d.MatterId == matterId));
             Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, renamePath, new { name = "late.pdf" }, HttpMethod.Put)).StatusCode);
         }
         finally

@@ -21,7 +21,7 @@ public class DocumentService : IDocumentService
     public DocumentService(IDocumentStore store, IPdfValidator validator, TimeProvider clock)
     { this.store = store; this.validator = validator; this.clock = clock; }
 
-    public async Task<ApiResponse> UploadAsync(Guid matterId, string name, Stream content, CancellationToken ct)
+    public async Task<ApiResponse> UploadAsync(Guid matterId, string name, Stream content, CancellationToken ct, Guid? previousId = null)
     {
         name = name.Replace('\\', '/').Split('/').Last().Trim();
         if (name.Length < 5 || name.Length > 160 || name.Any(char.IsControl) || !name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
@@ -38,8 +38,18 @@ public class DocumentService : IDocumentService
         if (!validator.IsValid(bytes)) return new ErrorResponse("Choose a valid, unencrypted PDF with 1–200 pages.");
         var document = new MatterDocument { MatterId = matterId, Name = name, Content = bytes,
             Sha256 = Convert.ToHexString(SHA256.HashData(bytes)), CreatedAt = clock.GetUtcNow() };
-        if (!await store.AddAsync(document, ct)) return new ErrorResponse("Matter not found or archived.", 404);
-        return new SuccessfulResponse(new DocumentDetails { Id = document.Id, Name = name, Size = bytes.Length, CreatedAt = document.CreatedAt }, 201);
+        if (!await store.AddAsync(document, ct, previousId)) return new ErrorResponse("Document or matter not found or archived.", 404);
+        return new SuccessfulResponse(new DocumentDetails { Id = document.Id, Version = document.Version, Name = name, Size = bytes.Length, CreatedAt = document.CreatedAt }, 201);
+    }
+
+    public async Task<ApiResponse> HistoryAsync(Guid matterId, Guid id, int page, CancellationToken ct)
+    {
+        if (page < 1 || page > 85000000) return new ErrorResponse("Invalid page.");
+        var rows = await store.HistoryAsync(matterId, id, (page - 1) * 25, ct);
+        if (rows is null) return new ErrorResponse("Document not found.", 404);
+        var more = rows.Count > 25;
+        if (more) rows.RemoveAt(25);
+        return new SuccessfulResponse(new DocumentPage { Items = rows, HasNext = more });
     }
 
     public async Task<ApiResponse> ListAsync(Guid matterId, int page, string? search, CancellationToken ct)

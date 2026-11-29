@@ -66,7 +66,8 @@ public class DocumentTests
     {
         public Task<bool> RenameAsync(Guid matterId, Guid id, string name, CancellationToken ct) => throw new NotImplementedException();
         public MatterDocument? Document { get; private set; }
-        public Task<bool> AddAsync(MatterDocument document, CancellationToken ct)
+        public Task<List<DocumentDetails>?> HistoryAsync(Guid matterId, Guid id, int offset, CancellationToken ct) => throw new NotImplementedException();
+        public Task<bool> AddAsync(MatterDocument document, CancellationToken ct, Guid? previousId = null)
         { Document = document; return Task.FromResult(true); }
         public Task<List<DocumentDetails>?> ListAsync(Guid matterId, int offset, string search, CancellationToken ct) => throw new NotImplementedException();
         public Task<MatterDocument?> ReadAsync(Guid matterId, Guid id, CancellationToken ct) => throw new NotImplementedException();

@@ -1,12 +1,20 @@
 # Milestones (update after each task)
 - [x] M1 Nov 27: scaffold, Docker, DB/migrations, auth, seed, UI shell, CI. Clean-clone startup and login verified locally.
-- [ ] M2 Nov 28: clients/matters/tasks/notes, search/filter, PDF upload and preview. Verify persisted CRUD.
+- [x] M2 Nov 28: clients/matters/tasks/notes, search/filter, PDF upload and preview. Persisted CRUD verified across delivered slices.
 - [ ] M3 Nov 29: immutable versions, signature requests, token policy, outbox, PDF generation. Test concurrency and failures.
 - [ ] M4 Nov 30: public sign portal, admin signing, state progress, email delivery, signed PDF download. E2E.
 - [ ] M5 Dec 1: external upload, review/correction loop, notifications/activity, pending actions. E2E.
 - [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
+Version-history delivery verification: all 3 targeted browser tests passed at 375/768/1440px, including new version upload, reload and exact-byte original download. Axe checks passed; screenshots inspected at each size. Fresh initialization and upgrade of the isolated previous rename database passed; all three pre-existing PDFs retained exact bytes, hashes and names and became version 1. EF model-drift check and `git diff --check` passed. Full browser suite was not rerun. Temporary test stacks stopped; volumes retained. Nothing committed, pushed or deployed.
+
+Apply the new migration before starting the updated API: Compose `docker compose up --build --wait app`; native development, stop the API and run `dotnet run --project src/Lexora.Api -- --initialize` using the same local database settings, then restart. Docker and native PostgreSQL are separate databases.
+
+Latest slice: document version history on `feature/document-versions`. Existing PDFs migrate to version 1; new uploads preserve prior bytes/hashes and receive sequential numbers. Latest-only search/listing, paginated history and private downloads are implemented. Architecture and limitations are documented in ADR 0007. Next: secure signature requests bound to exact version IDs. Historical delivery notes follow.
+
+Version verification: Docker Release build passed with zero warnings/errors; all 40 backend tests passed, including simultaneous version uploads, original-byte/hash preservation, CSRF, wrong-parent and archived access. Frontend lint/build and 4 unit tests passed. No new dependencies. Browser and migration-upgrade results follow below. Remaining limitations include duplicate versions on retried uploads, no signing yet and no parser isolation/malware scanner.
+
 Rename verification: Docker Release build passed with zero warnings/errors; all 40 backend tests and 4 frontend tests passed. Lint/build and diff checks passed. All 3 targeted PDF browser tests passed at 375/768/1440px, including rename/reload persistence and axe accessibility checks. Full browser regression suite was not rerun. Temporary test containers removed, volumes retained. No commit/push/merge performed.
 
 Document rename is implemented on `feature/document-rename`: editable filenames, validation, persistence and original-byte preservation. No schema migration; Compose installations must rerun the initializer to grant UPDATE on the Name column. Remaining feature areas: immutable version history; secure signature requests; email/outbox delivery; client signing; Admin signing; external uploads; review/corrections; notifications/activity/pending actions. Final polish, security and submission verification follow. Verification results for this slice are recorded below.

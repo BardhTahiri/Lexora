@@ -2,6 +2,14 @@
 
 ## Matter documents
 
+### Version history
+
+`GET /api/matters/{matterId}/documents/{id}/versions?page=1` returns `{ items, hasNext }`, up to 25 versions newest-first. Each item includes `id`, `version`, `name`, `size`, `createdAt`. Any version ID in a family may be used to open its history.
+
+`POST /api/matters/{matterId}/documents/{id}/versions` accepts multipart field `file` and returns 201 with the new version metadata. Admin session, CSRF and the existing PDF limits apply. Invalid PDFs return 400, excessive size 413, wrong parent/missing/archived documents 404. Concurrent uploads are serialized and receive different version numbers. Retries are not idempotent.
+
+The main listing/search now returns only the latest version in each family and includes `version`. Existing content URLs still return their exact original version. Only the latest version can be renamed; renaming a superseded version returns 404. History and content reads require an active matter and Admin session.
+
 `PUT /api/matters/{matterId}/documents/{id}/name` accepts `{ name }`, requires Admin authentication and CSRF, and returns 204. Names are trimmed, 5–160 characters, must end in .pdf, and cannot contain control characters or path separators. Invalid input returns 400; unknown document, wrong parent or archived matter returns 404. Renaming preserves content and hash; concurrent renames use the last committed name.
 
 Optional `search` on the listing route matches a case-insensitive literal filename substring within the selected matter. Outer whitespace is trimmed; empty search returns all documents. Search is limited to 160 characters (400 otherwise), and filtering happens before pagination. Characters such as `%` and `_` are literal, not wildcards. Search reads metadata only, not PDF text.

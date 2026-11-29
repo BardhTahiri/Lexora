@@ -26,6 +26,8 @@ public class ResponseConvention : IApplicationModelConvention
                 "MatterTasks.List" => new ProducesResponseTypeAttribute(typeof(MatterTaskPage), 200),
                 "MatterNotes.List" => new ProducesResponseTypeAttribute(typeof(MatterNotePage), 200),
                 "Documents.List" => new ProducesResponseTypeAttribute(typeof(DocumentPage), 200),
+                "Documents.History" => new ProducesResponseTypeAttribute(typeof(DocumentPage), 200),
+                "Documents.UploadVersion" => new ProducesResponseTypeAttribute(typeof(DocumentDetails), 201),
                 "Documents.Rename" => new ProducesResponseTypeAttribute(204),
                 "Documents.Upload" => new ProducesResponseTypeAttribute(typeof(DocumentDetails), 201),
                 "Documents.Read" => new ProducesResponseTypeAttribute(typeof(byte[]), 200, "application/pdf"),
@@ -40,7 +42,7 @@ public class ResponseConvention : IApplicationModelConvention
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 401));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 403));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ValidationProblemDetails), 400));
-            if (key == "Documents.Upload") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 413));
+            if (key is "Documents.Upload" or "Documents.UploadVersion") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 413));
             if (controller.ControllerName is "Documents" or "MatterTasks" or "MatterNotes" || key is "Clients.Rename" or "Matters.Open" or "Matters.Edit" or "Matters.Archive")
                 action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
             if (key == "Auth.Login")

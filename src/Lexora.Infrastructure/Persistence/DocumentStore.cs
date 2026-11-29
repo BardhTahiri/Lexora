@@ -14,15 +14,23 @@ public class DocumentStore : IDocumentStore
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var parent = await db.Matters.FromSqlInterpolated($"SELECT * FROM \"Matters\" WHERE \"Id\" = {matterId} AND \"ArchivedAt\" IS NULL FOR UPDATE").AsNoTracking().ToListAsync(ct);
         if (parent.Count == 0) return false;
-        var changed = await db.Documents.Where(d => d.Id == id && d.MatterId == matterId).ExecuteUpdateAsync(s => s.SetProperty(d => d.Name, name), ct);
+        var changed = await db.Documents.Where(d => d.Id == id && d.MatterId == matterId && !db.Documents.Any(v => v.RootId == d.RootId && v.Version > d.Version)).ExecuteUpdateAsync(s => s.SetProperty(d => d.Name, name), ct);
         await transaction.CommitAsync(ct);
         return changed == 1;
     }
-    public async Task<bool> AddAsync(MatterDocument document, CancellationToken ct)
+    public async Task<bool> AddAsync(MatterDocument document, CancellationToken ct, Guid? previousId = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var parent = await db.Matters.FromSqlInterpolated($"SELECT * FROM \"Matters\" WHERE \"Id\" = {document.MatterId} AND \"ArchivedAt\" IS NULL FOR UPDATE").AsNoTracking().ToListAsync(ct);
         if (parent.Count == 0) return false;
+        document.RootId = document.Id;
+        if (previousId.HasValue)
+        {
+            var previous = await db.Documents.AsNoTracking().SingleOrDefaultAsync(d => d.Id == previousId && d.MatterId == document.MatterId, ct);
+            if (previous is null) return false;
+            document.RootId = previous.RootId;
+            document.Version = await db.Documents.Where(d => d.RootId == previous.RootId).MaxAsync(d => d.Version, ct) + 1;
+        }
         db.Documents.Add(document);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -33,8 +41,15 @@ public class DocumentStore : IDocumentStore
         if (!await db.Matters.AnyAsync(m => m.Id == matterId && m.ArchivedAt == null, ct)) return null;
         // Escape LIKE metacharacters so filenames are searched literally.
         var pattern = "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-        return await db.Documents.Where(d => d.MatterId == matterId && EF.Functions.ILike(d.Name, pattern, "\\")).OrderByDescending(d => d.CreatedAt).ThenBy(d => d.Id)
-            .Skip(offset).Take(26).Select(d => new DocumentDetails { Id = d.Id, Name = d.Name, Size = d.Content.Length, CreatedAt = d.CreatedAt }).ToListAsync(ct);
+        return await db.Documents.Where(d => d.MatterId == matterId && !db.Documents.Any(v => v.RootId == d.RootId && v.Version > d.Version) && EF.Functions.ILike(d.Name, pattern, "\\")).OrderByDescending(d => d.CreatedAt).ThenBy(d => d.Id)
+            .Skip(offset).Take(26).Select(d => new DocumentDetails { Id = d.Id, Version = d.Version, Name = d.Name, Size = d.Content.Length, CreatedAt = d.CreatedAt }).ToListAsync(ct);
+    }
+    public async Task<List<DocumentDetails>?> HistoryAsync(Guid matterId, Guid id, int offset, CancellationToken ct)
+    {
+        var root = await db.Documents.Where(d => d.Id == id && d.MatterId == matterId && db.Matters.Any(m => m.Id == matterId && m.ArchivedAt == null)).Select(d => (Guid?)d.RootId).SingleOrDefaultAsync(ct);
+        if (root is null) return null;
+        return await db.Documents.Where(d => d.RootId == root && d.MatterId == matterId).OrderByDescending(d => d.Version).Skip(offset).Take(26)
+            .Select(d => new DocumentDetails { Id = d.Id, Version = d.Version, Name = d.Name, Size = d.Content.Length, CreatedAt = d.CreatedAt }).ToListAsync(ct);
     }
     public Task<MatterDocument?> ReadAsync(Guid matterId, Guid id, CancellationToken ct) =>
         db.Documents.AsNoTracking().SingleOrDefaultAsync(d => d.Id == id && d.MatterId == matterId && db.Matters.Any(m => m.Id == matterId && m.ArchivedAt == null), ct);

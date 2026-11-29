@@ -28,4 +28,14 @@ public class DocumentsController : ControllerBase
         Response.Headers["Content-Security-Policy"] = "sandbox; default-src 'none'";
         return (await documents.ReadAsync(matterId, id, download, ct)).ToActionResult();
     }
+    [HttpGet("{id:guid}/versions")]
+    public async Task<IActionResult> History(Guid matterId, Guid id, CancellationToken ct, [FromQuery] int page = 1) =>
+        (await documents.HistoryAsync(matterId, id, page, ct)).ToActionResult();
+
+    [HttpPost("{id:guid}/versions"), RequestSizeLimit(6 * 1024 * 1024), RequestFormLimits(MultipartBodyLengthLimit = 6 * 1024 * 1024)]
+    public async Task<IActionResult> UploadVersion(Guid matterId, Guid id, IFormFile file, CancellationToken ct)
+    {
+        await using var stream = file.OpenReadStream();
+        return (await documents.UploadAsync(matterId, file.FileName, stream, ct, id)).ToActionResult();
+    }
 }
