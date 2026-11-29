@@ -1,6 +1,6 @@
 export interface Admin { displayName: string; email: string }
 export interface SignaturePreview { signerName: string; documentName: string; version: number; expiresAt: string }
-export interface SignatureRequest { id: string; documentId: string; signerName: string; email: string; expiresAt: string; status: 'Prepared' | 'Expired' | 'Revoked' }
+export interface SignatureRequest { id: string; documentId: string; signerName: string; email: string; expiresAt: string; sentAt: string | null; status: 'Prepared' | 'Sent' | 'Delivery failed' | 'Expired' | 'Revoked' }
 export interface ClientDetails { id: string; name: string }
 export interface DocumentDetails { id: string; name: string; size: number; version: number; createdAt: string }
 export interface MatterNote { id: string; body: string; authorName: string; createdAt: string }

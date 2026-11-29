@@ -6,4 +6,6 @@ public class EmailOutbox
     public Guid SignatureRequestId { get; set; }
     public string EncryptedToken { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
+    public int Attempts { get; set; }
+    public DateTimeOffset? NextAttemptAt { get; set; }
 }
