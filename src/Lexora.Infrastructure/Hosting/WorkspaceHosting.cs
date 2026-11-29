@@ -11,6 +11,7 @@ using Lexora.Application.Service;
 using Lexora.Application.Interfaces;
 using Lexora.Infrastructure.Authentication;
 using Lexora.Infrastructure.Dashboard;
+using Lexora.Infrastructure.Email;
 using Lexora.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -49,6 +50,13 @@ public static class WorkspaceHosting
         builder.Services.AddScoped<ISignatureRequestStore, SignatureRequestStore>();
         builder.Services.AddScoped<IPublicSignatureService, PublicSignatureService>();
         builder.Services.AddScoped<IPublicSignatureStore, PublicSignatureStore>();
+        if (config.GetValue<bool>("SignatureEmail:Enabled"))
+        {
+            builder.Services.AddSingleton(SignatureEmailSettings.Read(config, builder.Environment));
+            builder.Services.AddSingleton<ISignatureMailer, SmtpSignatureMailer>();
+            builder.Services.AddScoped<SignatureEmailDelivery>();
+            builder.Services.AddHostedService<SignatureEmailWorker>();
+        }
         builder.Services.AddSingleton<IPdfValidator, PdfValidator>();
         builder.Services.AddScoped<IDashboardService, DashboardService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
@@ -144,8 +152,9 @@ public static class WorkspaceHosting
             GRANT SELECT, INSERT ON "MatterNotes" TO lexora_app;
             GRANT SELECT, INSERT ON "Documents" TO lexora_app;
             GRANT SELECT, INSERT ON "SignatureRequests" TO lexora_app;
-            GRANT INSERT ON "EmailOutbox" TO lexora_app;
-            GRANT UPDATE ("RevokedAt") ON "SignatureRequests" TO lexora_app;
+            GRANT SELECT, INSERT, DELETE ON "EmailOutbox" TO lexora_app;
+            GRANT UPDATE ("Attempts", "NextAttemptAt") ON "EmailOutbox" TO lexora_app;
+            GRANT UPDATE ("RevokedAt", "SentAt", "DeliveryFailedAt") ON "SignatureRequests" TO lexora_app;
             GRANT UPDATE ("Name") ON "Documents" TO lexora_app;
             GRANT UPDATE ("CompletedAt") ON "MatterTasks" TO lexora_app;
             GRANT UPDATE ("ArchivedAt") ON "Matters" TO lexora_app;

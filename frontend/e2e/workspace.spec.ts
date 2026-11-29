@@ -18,6 +18,51 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 const sizes = [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]
+test('Mailpit delivers a working signature review invitation', async ({ page, playwright }) => {
+  const inbox = process.env.LEXORA_MAILPIT_URL
+  test.skip(!inbox, 'Enable the local email worker and set LEXORA_MAILPIT_URL to run this test.')
+  await signIn(page)
+  await page.getByRole('link', { name: 'Matter register', exact: true }).click()
+  const dashboard = await (await page.request.get('/api/dashboard')).json()
+  const matterId = dashboard.recentMatters[0].id
+  const documents = `/api/matters/${matterId}/documents`
+  const { token: csrf } = await (await page.request.get('/api/auth/csrf')).json()
+  const headers = { 'X-CSRF-Token': csrf }
+  const bytes = readFileSync(fileURLToPath(new URL('./fixtures/brief.pdf', import.meta.url)))
+  const uploaded = await page.request.post(documents, { headers, multipart: {
+    file: { name: 'Fictional invitation.pdf', mimeType: 'application/pdf', buffer: bytes },
+  } })
+  expect(uploaded.status()).toBe(201)
+  const { id } = await uploaded.json()
+  const requests = `${documents}/${id}/signature-requests`
+  const email = `signer-${crypto.randomUUID()}@example.test`
+  const prepared = await page.request.post(requests, { headers, data: { signerName: 'Jordan Example', email } })
+  expect(prepared.status()).toBe(201)
+  await expect.poll(async () => {
+    const [invitation] = await (await page.request.get(requests)).json()
+    return invitation?.status
+  }).toBe('Sent')
+
+  const { messages } = await (await page.request.get(`${inbox}/api/v1/messages`)).json() as {
+    messages: { ID: string; To: { Address: string }[] }[]
+  }
+  const message = messages.find(row => row.To.some(recipient => recipient.Address === email))
+  if (!message) throw new Error('No invitation arrived in the local inbox.')
+  const { Text } = await (await page.request.get(`${inbox}/api/v1/message/${message.ID}`)).json()
+  const link = /https?:\/\/[^\s]+\/sign#[0-9A-F]{64}/.exec(Text)?.[0]
+  if (!link) throw new Error('The invitation did not include a review link.')
+  const review = new URL(link)
+  expect(review.origin).toBe(new URL(page.url()).origin)
+
+  const anonymous = await playwright.request.newContext({ baseURL: new URL(page.url()).origin })
+  try {
+    const pdf = await anonymous.post('/api/public/signature/pdf', { data: { token: review.hash.slice(1) } })
+    expect(pdf.status()).toBe(200)
+    expect(await pdf.body()).toEqual(bytes)
+  } finally {
+    await anonymous.dispose()
+  }
+})
 test('public review removes the token fragment and handles an unavailable link', async ({ page }) => {
   await page.goto('/sign#' + 'A'.repeat(64))
   await expect(page).toHaveURL(/\/sign$/)
@@ -123,7 +168,7 @@ for (const viewport of sizes) {
     await requests.getByLabel('Signer name').fill('Jordan Example')
     await requests.getByLabel('Signer email').fill('jordan@example.test')
     await requests.getByRole('button', { name: 'Prepare signature request' }).click()
-    await expect(requests.getByRole('status')).toContainText('No email has been sent')
+    await expect(requests.getByRole('status')).toContainText('Request prepared')
     await expect(requests.getByRole('button', { name: 'Prepare signature request' })).toBeDisabled()
     await requests.getByRole('button', { name: 'Revoke request for Jordan Example' }).click()
     await expect(requests.getByRole('status')).toHaveText('Request revoked.')

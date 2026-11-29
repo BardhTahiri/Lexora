@@ -13,5 +13,6 @@ public class SignatureRequestDetails
     public string SignerName { get; set; } = "";
     public string Email { get; set; } = "";
     public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
     public string Status { get; set; } = "";
 }

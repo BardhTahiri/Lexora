@@ -22,6 +22,14 @@ The first build downloads the SDK, packages and base images. The initializer app
 | [Readiness](http://127.0.0.1:5080/health/ready) | Verifies a read from the migrated matters table |
 | [Mailpit](http://127.0.0.1:8025) | Local mail viewer, available with `docker compose --profile mail up -d --wait mailpit` |
 
+### Try invitation delivery
+
+Set `LEXORA_SIGNATURE_EMAIL_ENABLED=true` in the root `.env`, then run `docker compose --profile mail up --build --wait app mailpit`. Prepare a signature request for a fictional recipient, then open the invitation from Mailpit. Use the configured loopback workspace address so the emailed link points to the same origin. The default workflow keeps sending disabled. Enabling the worker also processes valid requests already in the outbox.
+
+To run the real Mailpit browser check, set `LEXORA_MAILPIT_URL=http://127.0.0.1:8025` and run `npm run test:e2e -- --grep Mailpit` in `frontend`. Set `LEXORA_BASE_URL` too if you changed the app port.
+
+For a native or hosted API, enable delivery with `SignatureEmail__Enabled=true` and configure `SignatureEmail__PublicOrigin`, `SignatureEmail__Host`, `SignatureEmail__Port`, `SignatureEmail__StartTls`, and `SignatureEmail__From`. Use `SignatureEmail__Username` and `SignatureEmail__Password` from the environment or secret store when the SMTP relay requires credentials. Outside development the API requires a public HTTPS origin and SMTP STARTTLS. Retain the app's Data Protection keys across restarts and replicas because they decrypt pending invitations. Run the initializer before starting the upgraded API.
+
 ## Verify
 
 With the demo running, execute the same checks used by CI. The .NET suite migrates a fresh, randomly named PostgreSQL schema, seeds it twice and removes its own schema at the end.

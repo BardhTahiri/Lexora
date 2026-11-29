@@ -45,6 +45,12 @@ services:
       ConnectionStrings__Workspace: Host=db;Database=lexora;Username=lexora_app
       DatabasePassword: ${APP_DB_PASSWORD}
       KeyDirectory: /var/lib/lexora/keys
+      SignatureEmail__Enabled: ${LEXORA_SIGNATURE_EMAIL_ENABLED:-false}
+      SignatureEmail__PublicOrigin: http://127.0.0.1:${LEXORA_PORT:-5080}
+      SignatureEmail__Host: mailpit
+      SignatureEmail__Port: 1025
+      SignatureEmail__StartTls: "false"
+      SignatureEmail__From: invitations@lexora.example
     ports:
       - "127.0.0.1:${LEXORA_PORT:-5080}:8080"
     volumes:

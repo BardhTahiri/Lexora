@@ -1,15 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Mail;
 using Lexora.Domain.DTOs;
 using Lexora.Application.Service;
 using Lexora.Domain.Matters;
 using Lexora.Infrastructure.Dashboard;
+using Lexora.Infrastructure.Email;
 using Lexora.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Xunit;
 
@@ -18,6 +21,28 @@ namespace Lexora.Tests;
 [Trait("Category", "Postgres")]
 public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceFixture>
 {
+    private class DeliveryClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = WorkspaceFixture.SeedDate.AddMinutes(1);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private class TestSignatureMailer : ISignatureMailer
+    {
+        public int Attempts { get; private set; }
+        public bool Reject { get; set; }
+        public string? Body { get; private set; }
+
+        public Task SendAsync(string recipient, string body, CancellationToken ct)
+        {
+            Assert.Equal("jordan@example.test", recipient);
+            Attempts++;
+            if (Reject) throw new SmtpException("Test SMTP unavailable.");
+            Body = body;
+            return Task.CompletedTask;
+        }
+    }
+
     private class FixedClock(DateOnly today) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => new(today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
@@ -197,6 +222,50 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(history.Items[0].Id, Assert.Single(latest.Items).Id);
             Assert.All((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, r => Assert.Equal(document.Id, r.DocumentId));
             Assert.Empty((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(path + "/" + history.Items[0].Id + "/signature-requests"))!);
+            var deliveryClock = new DeliveryClock();
+            var mailer = new TestSignatureMailer { Reject = true };
+            async Task<bool> DeliverNext()
+            {
+                using var deliveryScope = fixture.App.Services.CreateScope();
+                var services = deliveryScope.ServiceProvider;
+                var settings = new SignatureEmailSettings
+                {
+                    PublicOrigin = new Uri("https://lexora.example"), Host = "smtp.example",
+                    From = new MailAddress("invitations@lexora.example")
+                };
+                var worker = new SignatureEmailDelivery(services.GetRequiredService<WorkspaceDb>(),
+                    services.GetRequiredService<IDataProtectionProvider>(), settings, mailer, deliveryClock,
+                    NullLogger<SignatureEmailDelivery>.Instance);
+                return await worker.DeliverNextAsync(CancellationToken.None);
+            }
+
+            // Two unusable entries are removed and the valid one is deferred on SMTP failure.
+            while (await DeliverNext()) { }
+            Assert.Equal(1, mailer.Attempts);
+            var retry = await db.EmailOutbox.AsNoTracking().SingleAsync();
+            Assert.Equal(1, retry.Attempts);
+            Assert.Equal(deliveryClock.Now.AddMinutes(1), retry.NextAttemptAt);
+            deliveryClock.Now = retry.NextAttemptAt!.Value;
+            mailer.Reject = false;
+            var workers = await Task.WhenAll(DeliverNext(), DeliverNext());
+            Assert.Single(workers, delivered => delivered);
+            Assert.Equal(2, mailer.Attempts);
+            Assert.Contains("https://lexora.example/sign#" + activeToken, mailer.Body);
+            Assert.Empty(await db.EmailOutbox.AsNoTracking().ToListAsync());
+            var sent = Assert.Single((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, row => row.Status == "Sent");
+            Assert.Equal(deliveryClock.Now, sent.SentAt);
+
+            var latestRequestPath = path + "/" + history.Items[0].Id + "/signature-requests";
+            (await PostAsync(http, latestRequestPath, recipient)).EnsureSuccessStatusCode();
+            mailer.Reject = true;
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                Assert.True(await DeliverNext());
+                deliveryClock.Now = deliveryClock.Now.AddMinutes(3);
+            }
+            Assert.Equal(5, mailer.Attempts);
+            Assert.Empty(await db.EmailOutbox.AsNoTracking().ToListAsync());
+            Assert.Equal("Delivery failed", Assert.Single((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(latestRequestPath))!).Status);
             (await PostAsync(http, $"/api/matters/{matterId}/archive")).EnsureSuccessStatusCode();
             Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(pdfPath, new { token = activeToken })).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(versionPath)).StatusCode);

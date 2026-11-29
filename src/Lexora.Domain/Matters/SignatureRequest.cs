@@ -11,4 +11,6 @@ public class SignatureRequest
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
     public string? TokenHash { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
+    public DateTimeOffset? DeliveryFailedAt { get; set; }
 }

@@ -8,7 +8,7 @@
 
 ## Signature request preparation
 
-Newly created requests also generate a 256-bit link token. Its SHA-256 hash is stored with the request and the encrypted raw token is staged atomically in `EmailOutbox`. Neither value appears in any API response. There is no public link or email delivery endpoint in this slice. Requests created before this migration have no token and need future reissue support.
+Newly created requests generate a 256-bit link token. Its SHA-256 hash is stored with the request and the encrypted raw token is staged atomically in `EmailOutbox`. Neither value appears in any API response. The optional background worker sends the reserved link to the signer by email. Legacy requests without a token can be revoked and replaced.
 
 All routes require an Admin session and an active matter, and disable caching. POST requires `X-CSRF-Token`. The base route is `/api/matters/{matterId}/documents/{documentId}/signature-requests`; documentId identifies the exact PDF version.
 
@@ -18,7 +18,7 @@ All routes require an Admin session and an active matter, and disable caching. P
 | POST | Base route | `{ signerName, email }` | 201 request details |
 | POST | Base route + `/{id}/revoke` | None | 204; repeated revocation preserves its timestamp |
 
-Details contain `id`, `documentId`, `signerName`, `email`, `expiresAt`, and `status` (Prepared, Expired, Revoked). Names are trimmed, required, limited to 120 characters; email is trimmed, syntax-validated and limited to 254 characters. Control characters are rejected. Expiry is seven days from server UTC creation. Invalid input returns 400, wrong/missing/archived parent returns 404, an existing active request for this version returns 409. A missing session returns 401; a non-Admin returns 403. Preparing sends no email and generates no public access link.
+Details contain `id`, `documentId`, `signerName`, `email`, `expiresAt`, nullable `sentAt`, and `status` (Prepared, Sent, Delivery failed, Expired, Revoked). Sent means SMTP accepted the email. A failed request still occupies the slot until it is revoked or expires. Names are trimmed, required, limited to 120 characters; email is trimmed, syntax-validated and limited to 254 characters. Control characters are rejected. Expiry is seven days from server UTC creation. Invalid input returns 400, wrong/missing/archived parent returns 404, an existing active request for this version returns 409. A missing session returns 401; a non-Admin returns 403.
 
 ## Matter documents
 
