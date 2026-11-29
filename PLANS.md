@@ -7,6 +7,14 @@
 - [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
+Signature-request delivery checks: all 3 targeted document/request browser tests passed at 375/768/1440px, including prepare, revoke and persisted status after reload. Axe checks passed and screenshots were inspected at all three widths. Fresh initialization and migration of the previous isolated version-history database succeeded. EF model-drift and diff checks passed. The full browser regression suite was not rerun. Temporary stacks were stopped with volumes retained. Nothing committed, pushed, merged or deployed.
+
+To run this slice: `docker compose up --build --wait app`, or stop the native API and run `dotnet run --project src/Lexora.Api -- --initialize` with its local database settings before restarting. The initializer applies the SignatureRequests migration and runtime permissions.
+
+Latest slice: Admin signature-request preparation on `feature/signature-requests`. Choose a signer for an exact PDF version, retain requests, show seven-day expiry and revoke idempotently. UI explicitly says Prepared and that no email has been sent. Concurrent duplicate requests are rejected. Next slice: secure token issuance and encrypted email outbox/delivery, followed by the client signing portal. Secure-link and signing requirements remain incomplete until those slices are delivered. See ADR 0008.
+
+Verification so far: all 40 backend tests passed with expanded coverage for concurrent request creation, CSRF, recipient validation, expiry, revocation, wrong-parent/archived access and version binding. Release build had zero warnings/errors. Frontend lint/build and 4 unit tests passed; EF model-drift check passed. Browser and upgrade results follow below. No new dependencies. Apply the migration and runtime grants using the initializer for the database your API actually uses.
+
 Version-history delivery verification: all 3 targeted browser tests passed at 375/768/1440px, including new version upload, reload and exact-byte original download. Axe checks passed; screenshots inspected at each size. Fresh initialization and upgrade of the isolated previous rename database passed; all three pre-existing PDFs retained exact bytes, hashes and names and became version 1. EF model-drift check and `git diff --check` passed. Full browser suite was not rerun. Temporary test stacks stopped; volumes retained. Nothing committed, pushed or deployed.
 
 Apply the new migration before starting the updated API: Compose `docker compose up --build --wait app`; native development, stop the API and run `dotnet run --project src/Lexora.Api -- --initialize` using the same local database settings, then restart. Docker and native PostgreSQL are separate databases.

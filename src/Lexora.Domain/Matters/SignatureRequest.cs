@@ -1,0 +1,13 @@
+namespace Lexora.Domain.Matters;
+
+public class SignatureRequest
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid DocumentId { get; set; }
+    public Guid MatterId { get; set; }
+    public string SignerName { get; set; } = "";
+    public string Email { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+}

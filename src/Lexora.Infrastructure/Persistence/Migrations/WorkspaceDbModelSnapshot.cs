@@ -232,6 +232,49 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Lexora.Domain.Matters.SignatureRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MatterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SignerName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId", "CreatedAt");
+
+                    b.HasIndex("DocumentId", "MatterId");
+
+                    b.ToTable("SignatureRequests", t =>
+                        {
+                            t.HasCheckConstraint("CK_SignatureRequest_Expiry", "\"ExpiresAt\" > \"CreatedAt\"");
+                        });
+                });
+
             modelBuilder.Entity("Lexora.Infrastructure.Persistence.AdminUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -480,6 +523,16 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                     b.HasOne("Lexora.Domain.Matters.Matter", null)
                         .WithMany()
                         .HasForeignKey("MatterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Lexora.Domain.Matters.SignatureRequest", b =>
+                {
+                    b.HasOne("Lexora.Domain.Matters.MatterDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId", "MatterId")
+                        .HasPrincipalKey("Id", "MatterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

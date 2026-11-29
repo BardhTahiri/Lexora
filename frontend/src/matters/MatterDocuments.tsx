@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../api'
 import { DocumentVersions } from './DocumentVersions'
+import { SignatureRequests } from './SignatureRequests'
 
 export function MatterDocuments({ matterId }: { matterId: string }) {
   const [page, setPage] = useState(1)
+  const [requestTarget, setRequestTarget] = useState<{ id: string; label: string } | null>(null)
   const [historyId, setHistoryId] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [name, setName] = useState('')
@@ -35,6 +37,7 @@ export function MatterDocuments({ matterId }: { matterId: string }) {
       <button className="primary" disabled={upload.isPending}>{upload.isPending ? 'Uploading…' : 'Upload PDF'}</button>
     </form>
     {message && <p role="status">{message}</p>}
+    {requestTarget && <><button className="secondary" onClick={() => setRequestTarget(null)}>Close signature requests</button><SignatureRequests key={requestTarget.id} matterId={matterId} documentId={requestTarget.id} documentLabel={requestTarget.label} /></>}
     {historyId && <><button className="secondary" onClick={() => setHistoryId(null)}>Close version history</button><DocumentVersions key={historyId} matterId={matterId} documentId={historyId} /></>}
     <label>Search documents<input type="search" maxLength={160} value={search} placeholder="Filename" onChange={event => { setSearch(event.target.value); setPage(1) }} /></label>
     {search && <button className="secondary" onClick={() => { setSearch(''); setPage(1) }}>Clear document search</button>}
@@ -43,6 +46,7 @@ export function MatterDocuments({ matterId }: { matterId: string }) {
       {query.data.items.length === 0 ? <p>{search.trim() ? 'No matching documents.' : 'No documents on this page.'}</p> : <ul className="note-list">{query.data.items.map(d => <li key={d.id}>
         <div><strong>{d.name}</strong><p>Version {d.version} · {Math.ceil(d.size / 1024)} KiB</p></div>
         <button className="secondary" onClick={() => setHistoryId(d.id)}>Versions of {d.name}</button>
+        <button className="secondary" onClick={() => setRequestTarget({ id: d.id, label: `Version ${d.version}: ${d.name}` })}>Signature requests for {d.name}</button>
         {editing === d.id ? <form onSubmit={event => { event.preventDefault(); rename.mutate(d.id) }}>
           <label>Document filename<input autoFocus required minLength={5} maxLength={160} value={name} disabled={rename.isPending} onChange={event => setName(event.target.value)} /></label>
           <p>Keep the .pdf extension. Do not include folder paths.</p>

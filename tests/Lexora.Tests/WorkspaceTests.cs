@@ -69,6 +69,30 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(bytes, stored.Content);
             Assert.Equal(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)), stored.Sha256);
             Assert.Equal(document.Id, Assert.Single((await http.GetFromJsonAsync<DocumentPage>(path))!.Items).Id);
+            var requestPath = path + "/" + document.Id + "/signature-requests";
+            var recipient = new { signerName = "Jordan Example", email = "jordan@example.test" };
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync(requestPath, recipient)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, requestPath, new { signerName = "", email = "invalid" })).StatusCode);
+            var competingRequests = await Task.WhenAll(PostAsync(http, requestPath, recipient), PostAsync(http, requestPath, recipient));
+            Assert.Single(competingRequests, r => r.StatusCode == HttpStatusCode.Created);
+            Assert.Single(competingRequests, r => r.StatusCode == HttpStatusCode.Conflict);
+            var prepared = (await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!.Single();
+            Assert.Equal("Prepared", prepared.Status);
+            Assert.Equal(document.Id, prepared.DocumentId);
+            var requestRecord = await db.SignatureRequests.AsNoTracking().SingleAsync(r => r.Id == prepared.Id);
+            Assert.Equal(TimeSpan.FromDays(7), requestRecord.ExpiresAt - requestRecord.CreatedAt);
+            var revokePath = requestPath + "/" + prepared.Id + "/revoke";
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync(revokePath, null)).StatusCode);
+            (await PostAsync(http, revokePath)).EnsureSuccessStatusCode();
+            var revokedAt = await db.SignatureRequests.Where(r => r.Id == prepared.Id).Select(r => r.RevokedAt).SingleAsync();
+            (await PostAsync(http, revokePath)).EnsureSuccessStatusCode();
+            Assert.Equal(revokedAt, await db.SignatureRequests.Where(r => r.Id == prepared.Id).Select(r => r.RevokedAt).SingleAsync());
+            Assert.Equal("Revoked", (await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!.Single().Status);
+            (await PostAsync(http, requestPath, recipient)).EnsureSuccessStatusCode();
+            await db.SignatureRequests.Where(r => r.DocumentId == document.Id && r.RevokedAt == null).ExecuteUpdateAsync(s => s
+                .SetProperty(r => r.CreatedAt, WorkspaceFixture.SeedDate.AddDays(-8)).SetProperty(r => r.ExpiresAt, WorkspaceFixture.SeedDate.AddDays(-1)));
+            Assert.Contains((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, r => r.Status == "Expired");
+            Assert.Equal(HttpStatusCode.Created, (await PostAsync(http, requestPath, recipient)).StatusCode);
             Assert.Equal(document.Id, Assert.Single((await http.GetFromJsonAsync<DocumentPage>(path + "?search=%20BRIEF%20"))!.Items).Id);
             Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path + "?search=absent"))!.Items);
             Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path + "?search=%25"))!.Items);
@@ -91,9 +115,14 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal("attachment", download.Content.Headers.ContentDisposition!.DispositionType);
             Assert.Equal(bytes, await download.Content.ReadAsByteArrayAsync());
             using var anonymous = Client();
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(requestPath)).StatusCode);
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(path + "/" + document.Id)).StatusCode);
             var otherId = await db.Matters.Where(m => m.Id != matterId && m.ArchivedAt == null).Select(m => m.Id).FirstAsync();
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync($"/api/matters/{otherId}/documents/{document.Id}")).StatusCode);
+            var wrongRequestPath = $"/api/matters/{otherId}/documents/{document.Id}/signature-requests";
+            Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(wrongRequestPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, wrongRequestPath, recipient)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, wrongRequestPath + "/" + prepared.Id + "/revoke")).StatusCode);
             for (var i = 0; i < 25; i++) db.Documents.Add(new MatterDocument { MatterId = matterId, Name = "earlier.pdf", Content = bytes, Sha256 = stored.Sha256, CreatedAt = WorkspaceFixture.SeedDate });
             await db.SaveChangesAsync();
             var first = (await http.GetFromJsonAsync<DocumentPage>(path))!;
@@ -126,6 +155,8 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, renamePath, new { name = "old.pdf" }, HttpMethod.Put)).StatusCode);
             var latest = (await http.GetFromJsonAsync<DocumentPage>(path + "?search=brief"))!;
             Assert.Equal(history.Items[0].Id, Assert.Single(latest.Items).Id);
+            Assert.All((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, r => Assert.Equal(document.Id, r.DocumentId));
+            Assert.Empty((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(path + "/" + history.Items[0].Id + "/signature-requests"))!);
             (await PostAsync(http, $"/api/matters/{matterId}/archive")).EnsureSuccessStatusCode();
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(versionPath)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await Upload(newBytes, true, versionPath)).StatusCode);
@@ -133,10 +164,14 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path + "/" + document.Id)).StatusCode);
             Assert.Equal(28, await db.Documents.CountAsync(d => d.MatterId == matterId));
+            Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(requestPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, requestPath, recipient)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, revokePath)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, renamePath, new { name = "late.pdf" }, HttpMethod.Put)).StatusCode);
         }
         finally
         {
+            await db.SignatureRequests.Where(r => r.MatterId == matterId).ExecuteDeleteAsync();
             await db.Documents.Where(d => d.MatterId == matterId).ExecuteDeleteAsync();
             await db.Matters.Where(m => m.Id == matterId).ExecuteDeleteAsync();
         }

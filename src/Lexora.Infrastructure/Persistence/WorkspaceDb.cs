@@ -12,6 +12,7 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
     }
 
     public DbSet<Client> Clients => Set<Client>();
+    public DbSet<SignatureRequest> SignatureRequests => Set<SignatureRequest>();
     public DbSet<MatterDocument> Documents => Set<MatterDocument>();
     public DbSet<Matter> Matters => Set<Matter>();
     public DbSet<MatterTask> MatterTasks => Set<MatterTask>();
@@ -20,6 +21,14 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<SignatureRequest>(r =>
+        {
+            r.HasOne<MatterDocument>().WithMany().HasForeignKey(x => new { x.DocumentId, x.MatterId }).HasPrincipalKey(x => new { x.Id, x.MatterId }).OnDelete(DeleteBehavior.Restrict);
+            r.Property(x => x.SignerName).HasMaxLength(120);
+            r.Property(x => x.Email).HasMaxLength(254);
+            r.HasIndex(x => new { x.DocumentId, x.CreatedAt });
+            r.ToTable(t => t.HasCheckConstraint("CK_SignatureRequest_Expiry", "\"ExpiresAt\" > \"CreatedAt\""));
+        });
         model.Entity<MatterDocument>(d =>
         {
             d.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);

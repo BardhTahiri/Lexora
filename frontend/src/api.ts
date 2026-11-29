@@ -1,4 +1,5 @@
 export interface Admin { displayName: string; email: string }
+export interface SignatureRequest { id: string; documentId: string; signerName: string; email: string; expiresAt: string; status: 'Prepared' | 'Expired' | 'Revoked' }
 export interface ClientDetails { id: string; name: string }
 export interface DocumentDetails { id: string; name: string; size: number; version: number; createdAt: string }
 export interface MatterNote { id: string; body: string; authorName: string; createdAt: string }
@@ -34,6 +35,9 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 }
 
 export const api = {
+  signatureRequests: (matterId: string, id: string, signal: AbortSignal) => request<SignatureRequest[]>(`matters/${matterId}/documents/${id}/signature-requests`, { signal }),
+  createSignatureRequest: (matterId: string, id: string, signerName: string, email: string) => write<SignatureRequest>(`matters/${matterId}/documents/${id}/signature-requests`, { signerName, email }),
+  revokeSignatureRequest: (matterId: string, id: string, requestId: string) => write<void>(`matters/${matterId}/documents/${id}/signature-requests/${requestId}/revoke`),
   renameDocument: (matterId: string, id: string, name: string) => write<void>(`matters/${matterId}/documents/${id}/name`, { name }, 'PUT'),
   documents: (id: string, page: number, search: string, signal: AbortSignal) => request<{ items: DocumentDetails[]; hasNext: boolean }>(`matters/${id}/documents?` + new URLSearchParams({ page: String(page), search }), { signal }),
   documentHistory: (matterId: string, id: string, page: number, signal: AbortSignal) => request<{ items: DocumentDetails[]; hasNext: boolean }>(`matters/${matterId}/documents/${id}/versions?page=${page}`, { signal }),
