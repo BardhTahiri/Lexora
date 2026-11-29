@@ -64,6 +64,7 @@ public class DocumentTests
 
     private class CapturingStore : IDocumentStore
     {
+        public Task<bool> RenameAsync(Guid matterId, Guid id, string name, CancellationToken ct) => throw new NotImplementedException();
         public MatterDocument? Document { get; private set; }
         public Task<bool> AddAsync(MatterDocument document, CancellationToken ct)
         { Document = document; return Task.FromResult(true); }

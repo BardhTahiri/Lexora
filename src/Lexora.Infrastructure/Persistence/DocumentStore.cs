@@ -9,6 +9,15 @@ public class DocumentStore : IDocumentStore
 {
     private readonly WorkspaceDb db;
     public DocumentStore(WorkspaceDb db) { this.db = db; }
+    public async Task<bool> RenameAsync(Guid matterId, Guid id, string name, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var parent = await db.Matters.FromSqlInterpolated($"SELECT * FROM \"Matters\" WHERE \"Id\" = {matterId} AND \"ArchivedAt\" IS NULL FOR UPDATE").AsNoTracking().ToListAsync(ct);
+        if (parent.Count == 0) return false;
+        var changed = await db.Documents.Where(d => d.Id == id && d.MatterId == matterId).ExecuteUpdateAsync(s => s.SetProperty(d => d.Name, name), ct);
+        await transaction.CommitAsync(ct);
+        return changed == 1;
+    }
     public async Task<bool> AddAsync(MatterDocument document, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);

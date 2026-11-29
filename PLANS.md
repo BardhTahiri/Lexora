@@ -7,6 +7,10 @@
 - [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
+Rename verification: Docker Release build passed with zero warnings/errors; all 40 backend tests and 4 frontend tests passed. Lint/build and diff checks passed. All 3 targeted PDF browser tests passed at 375/768/1440px, including rename/reload persistence and axe accessibility checks. Full browser regression suite was not rerun. Temporary test containers removed, volumes retained. No commit/push/merge performed.
+
+Document rename is implemented on `feature/document-rename`: editable filenames, validation, persistence and original-byte preservation. No schema migration; Compose installations must rerun the initializer to grant UPDATE on the Name column. Remaining feature areas: immutable version history; secure signature requests; email/outbox delivery; client signing; Admin signing; external uploads; review/corrections; notifications/activity/pending actions. Final polish, security and submission verification follow. Verification results for this slice are recorded below.
+
 Latest slice: filename search within a matter on `feature/document-search`. Search is validated in Application and executed in PostgreSQL before pagination. Next small slice: document organization; version grouping follows in M3. Earlier entries below are historical delivery notes.
 
 ### M2: document filename search — 29 November 2026

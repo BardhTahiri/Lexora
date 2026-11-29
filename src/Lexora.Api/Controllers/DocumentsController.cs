@@ -1,4 +1,5 @@
 using Lexora.Application.Interfaces;
+using Lexora.Domain.DTOs;
 using Lexora.Infrastructure.Hosting;
 using Microsoft.AspNetCore.Mvc;
 namespace Lexora.Api.Controllers;
@@ -9,6 +10,9 @@ public class DocumentsController : ControllerBase
 {
     private readonly IDocumentService documents;
     public DocumentsController(IDocumentService documents) { this.documents = documents; }
+    [HttpPut("{id:guid}/name")]
+    public async Task<IActionResult> Rename(Guid matterId, Guid id, RenameDocumentInput input, CancellationToken ct) =>
+        (await documents.RenameAsync(matterId, id, input.Name, ct)).ToActionResult();
     [HttpGet]
     public async Task<IActionResult> List(Guid matterId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] string? search = null) =>
         (await documents.ListAsync(matterId, page, search, ct)).ToActionResult();
