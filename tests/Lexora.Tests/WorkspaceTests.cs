@@ -75,6 +75,14 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Empty((await http.GetFromJsonAsync<DocumentPage>(path + "?search=_"))!.Items);
             Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync(path + "?search=" + new string('a', 161))).StatusCode);
             var preview = await http.GetAsync(path + "/" + document.Id);
+            var renamePath = path + "/" + document.Id + "/name";
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.PutAsJsonAsync(renamePath, new { name = "renamed.pdf" })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, renamePath, new { name = "../invalid.pdf" }, HttpMethod.Put)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, renamePath, new { name = " renamed.pdf " }, HttpMethod.Put)).StatusCode);
+            var renamed = await db.Documents.AsNoTracking().SingleAsync(d => d.Id == document.Id);
+            Assert.Equal("renamed.pdf", renamed.Name);
+            Assert.Equal(stored.Content, renamed.Content);
+            Assert.Equal(stored.Sha256, renamed.Sha256);
             Assert.Equal("application/pdf", preview.Content.Headers.ContentType!.MediaType);
             Assert.True(preview.Headers.CacheControl!.NoStore);
             Assert.Contains("sandbox", preview.Headers.GetValues("Content-Security-Policy").Single());
@@ -104,6 +112,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path + "/" + document.Id)).StatusCode);
             Assert.Equal(26, await db.Documents.CountAsync(d => d.MatterId == matterId));
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(http, renamePath, new { name = "late.pdf" }, HttpMethod.Put)).StatusCode);
         }
         finally
         {

@@ -26,6 +26,7 @@ public class ResponseConvention : IApplicationModelConvention
                 "MatterTasks.List" => new ProducesResponseTypeAttribute(typeof(MatterTaskPage), 200),
                 "MatterNotes.List" => new ProducesResponseTypeAttribute(typeof(MatterNotePage), 200),
                 "Documents.List" => new ProducesResponseTypeAttribute(typeof(DocumentPage), 200),
+                "Documents.Rename" => new ProducesResponseTypeAttribute(204),
                 "Documents.Upload" => new ProducesResponseTypeAttribute(typeof(DocumentDetails), 201),
                 "Documents.Read" => new ProducesResponseTypeAttribute(typeof(byte[]), 200, "application/pdf"),
                 "MatterNotes.Create" => new ProducesResponseTypeAttribute(typeof(MatterNoteDetails), 201),

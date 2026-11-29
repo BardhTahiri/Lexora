@@ -1,5 +1,9 @@
 # Private matter PDFs
 
+## Filename organization follow-up
+
+Admins can rename a document within its matter. Only Name is mutable; bytes, hash, ID and creation time remain unchanged. The runtime role receives UPDATE permission only on Name. A parent row lock serializes renaming with archival, and concurrent renames use the last committed value. Search and download names reflect the saved filename. This provides simple organization within matters; folders and moving documents between matters are outside this slice.
+
 Each upload creates a new document with a random ID, original bytes, SHA-256 and server UTC creation time. The Application service validates names and bounds reads to 5 MiB; Infrastructure parses PDFs with PDFsharp and persists them. Controllers handle HTTP only. Existing SuccessfulResponse/ErrorResponse classes remain the service contract.
 
 For this bounded demo, PostgreSQL bytea keeps bytes and metadata in one transaction. This avoids orphan files and separate storage recovery. It increases database and backup size; larger workloads should move bytes to private object storage. The existing files volume is not used by this slice.

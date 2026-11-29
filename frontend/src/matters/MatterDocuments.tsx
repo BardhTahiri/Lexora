@@ -4,10 +4,15 @@ import { api, ApiError } from '../api'
 
 export function MatterDocuments({ matterId }: { matterId: string }) {
   const [page, setPage] = useState(1)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [name, setName] = useState('')
   const [search, setSearch] = useState('')
   const [message, setMessage] = useState('')
   const form = useRef<HTMLFormElement>(null)
   const cache = useQueryClient()
+  const rename = useMutation({ mutationFn: (id: string) => api.renameDocument(matterId, id, name), onSuccess: async () => {
+    setEditing(null); setMessage('Document renamed.'); await cache.invalidateQueries({ queryKey: ['documents', matterId] })
+  } })
   const query = useQuery({ queryKey: ['documents', matterId, page, search], queryFn: ({ signal }) => api.documents(matterId, page, search, signal) })
   const upload = useMutation({ mutationFn: (file: File) => api.uploadDocument(matterId, file),
     onSuccess: async () => { form.current?.reset(); setPage(1); setSearch(''); setMessage('PDF uploaded.'); await cache.invalidateQueries({ queryKey: ['documents', matterId] }) } })
@@ -34,6 +39,13 @@ export function MatterDocuments({ matterId }: { matterId: string }) {
     {query.isPending ? <p>Loading documents…</p> : query.isError ? <button className="secondary" onClick={() => void query.refetch()}>Retry documents</button> : <>
       {query.data.items.length === 0 ? <p>{search.trim() ? 'No matching documents.' : 'No documents on this page.'}</p> : <ul className="note-list">{query.data.items.map(d => <li key={d.id}>
         <div><strong>{d.name}</strong><p>{Math.ceil(d.size / 1024)} KiB</p></div>
+        {editing === d.id ? <form onSubmit={event => { event.preventDefault(); rename.mutate(d.id) }}>
+          <label>Document filename<input autoFocus required minLength={5} maxLength={160} value={name} disabled={rename.isPending} onChange={event => setName(event.target.value)} /></label>
+          <p>Keep the .pdf extension. Do not include folder paths.</p>
+          <button className="primary" disabled={rename.isPending}>{rename.isPending ? 'Saving…' : 'Save filename'}</button>
+          <button type="button" className="secondary" disabled={rename.isPending} onClick={() => { setEditing(null); rename.reset() }}>Cancel rename</button>
+          {rename.isError && <p role="alert">Could not rename. Check the filename and retry.</p>}
+        </form> : <button className="secondary" onClick={() => { rename.reset(); setEditing(d.id); setName(d.name) }}>Rename {d.name}</button>}
         <div><a aria-label={`Preview ${d.name} (opens new tab)`} href={`/api/matters/${matterId}/documents/${d.id}`} target="_blank" rel="noopener noreferrer">Preview ↗</a>{' · '}
           <a aria-label={`Download ${d.name}`} href={`/api/matters/${matterId}/documents/${d.id}?download=true`}>Download</a></div>
       </li>)}</ul>}

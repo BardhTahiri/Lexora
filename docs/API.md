@@ -2,6 +2,8 @@
 
 ## Matter documents
 
+`PUT /api/matters/{matterId}/documents/{id}/name` accepts `{ name }`, requires Admin authentication and CSRF, and returns 204. Names are trimmed, 5–160 characters, must end in .pdf, and cannot contain control characters or path separators. Invalid input returns 400; unknown document, wrong parent or archived matter returns 404. Renaming preserves content and hash; concurrent renames use the last committed name.
+
 Optional `search` on the listing route matches a case-insensitive literal filename substring within the selected matter. Outer whitespace is trimmed; empty search returns all documents. Search is limited to 160 characters (400 otherwise), and filtering happens before pagination. Characters such as `%` and `_` are literal, not wildcards. Search reads metadata only, not PDF text.
 
 All routes require an Admin session and an active matter. Responses disable caching. POST additionally requires `X-CSRF-Token`.

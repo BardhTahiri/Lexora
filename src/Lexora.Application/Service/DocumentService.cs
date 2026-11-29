@@ -8,6 +8,13 @@ namespace Lexora.Application.Service;
 public class DocumentService : IDocumentService
 {
     public const int MaxSize = 5 * 1024 * 1024;
+    public async Task<ApiResponse> RenameAsync(Guid matterId, Guid id, string? name, CancellationToken ct)
+    {
+        name = name?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length < 5 || name.Length > 160 || name.Any(char.IsControl) || name.Contains('/') || name.Contains('\\') || !name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            return new ErrorResponse("Enter a PDF filename of 5–160 characters without path separators.");
+        return await store.RenameAsync(matterId, id, name, ct) ? new SuccessfulResponse(statusCode: 204) : new ErrorResponse("Document not found or matter archived.", 404);
+    }
     private readonly IDocumentStore store;
     private readonly IPdfValidator validator;
     private readonly TimeProvider clock;

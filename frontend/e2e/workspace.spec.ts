@@ -55,6 +55,14 @@ for (const viewport of sizes) {
     const download = await pending
     expect(download.suggestedFilename()).toBe(name)
     expect(readFileSync((await download.path())!)).toEqual(bytes)
+    await section.getByRole('button', { name: `Rename ${name}`, exact: true }).click()
+    const revised = 'Revised-' + name
+    await section.getByLabel('Document filename').fill(revised)
+    await section.getByRole('button', { name: 'Save filename' }).click()
+    await expect(section.getByText('Document renamed.')).toBeVisible()
+    await page.reload()
+    await page.getByRole('button', { name: 'Harborline lease renewal', exact: true }).click()
+    await expect(section.getByRole('link', { name: `Download ${revised}`, exact: true })).toBeVisible()
     await section.scrollIntoViewIfNeeded()
     expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([])
     await page.screenshot({ path: testInfo.outputPath('documents.png') })
