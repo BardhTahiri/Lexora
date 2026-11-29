@@ -17,4 +17,12 @@ public class PublicSignatureController : ControllerBase
     [EnableRateLimiting("public-link")]
     public async Task<IActionResult> Inspect(InspectSignatureInput input, CancellationToken ct) =>
         (await signatures.InspectAsync(input.Token, ct)).ToActionResult();
+
+    [HttpPost("pdf"), IgnoreAntiforgeryToken, RequestSizeLimit(1024)]
+    [EnableRateLimiting("public-link")]
+    public async Task<IActionResult> Download(InspectSignatureInput input, CancellationToken ct)
+    {
+        Response.Headers["Content-Security-Policy"] = "sandbox; default-src 'none'";
+        return (await signatures.DownloadAsync(input.Token, ct)).ToActionResult();
+    }
 }
