@@ -31,6 +31,9 @@ public class ResponseConvention : IApplicationModelConvention
                 "PublicSignature.Inspect" => new ProducesResponseTypeAttribute(typeof(SignaturePreview), 200),
                 "PublicSignature.Start" or "PublicSignature.Complete" => new ProducesResponseTypeAttribute(204),
                 "SignatureRequests.Create" => new ProducesResponseTypeAttribute(typeof(SignatureRequestDetails), 201),
+                "AdminSignatures.Sign" => new ProducesResponseTypeAttribute(typeof(AdminSignatureDetails), 201),
+                "AdminSignatures.Get" => new ProducesResponseTypeAttribute(typeof(AdminSignatureDetails), 200),
+                "AdminSignatures.Download" => new ProducesResponseTypeAttribute(typeof(byte[]), 200, "application/pdf"),
                 "SignatureRequests.Revoke" => new ProducesResponseTypeAttribute(204),
                 "Documents.History" => new ProducesResponseTypeAttribute(typeof(DocumentPage), 200),
                 "Documents.UploadVersion" => new ProducesResponseTypeAttribute(typeof(DocumentDetails), 201),
@@ -54,8 +57,9 @@ public class ResponseConvention : IApplicationModelConvention
                 action.Filters.Add(new ProducesResponseTypeAttribute(429));
                 continue;
             }
-            if (controller.ControllerName == "SignatureRequests") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
+            if (controller.ControllerName is "SignatureRequests" or "AdminSignatures") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
             if (key == "SignatureRequests.Create") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 409));
+            if (key == "AdminSignatures.Sign") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 409));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 401));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 403));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ValidationProblemDetails), 400));

@@ -7,11 +7,11 @@ namespace Lexora.Infrastructure.Persistence;
 
 public class SignedPdfBuilder : ISignedPdfBuilder
 {
-    public byte[] Build(byte[] original, string signerName, string typedSignature, DateTimeOffset signedAt, string originalHash)
+    public byte[] Build(byte[] original, string signerName, string typedSignature, DateTimeOffset signedAt, string originalHash, bool admin = false)
     {
         using var source = new MemoryStream(original);
         using var originalPdf = PdfReader.Open(source, PdfDocumentOpenMode.Import);
-        using var certificateStream = new MemoryStream(Certificate(signerName, typedSignature, signedAt, originalHash));
+        using var certificateStream = new MemoryStream(Certificate(signerName, typedSignature, signedAt, originalHash, admin));
         using var certificate = PdfReader.Open(certificateStream, PdfDocumentOpenMode.Import);
         using var pdf = new PdfDocument();
         foreach (var page in originalPdf.Pages) pdf.AddPage(page);
@@ -21,7 +21,7 @@ public class SignedPdfBuilder : ISignedPdfBuilder
         return output.ToArray();
     }
 
-    private static byte[] Certificate(string signerName, string typedSignature, DateTimeOffset signedAt, string originalHash)
+    private static byte[] Certificate(string signerName, string typedSignature, DateTimeOffset signedAt, string originalHash, bool admin)
     {
         static string Escape(string value)
         {
@@ -32,7 +32,7 @@ public class SignedPdfBuilder : ISignedPdfBuilder
             "Typed signature: " + typedSignature,
             "Signed UTC: " + signedAt.ToString("yyyy-MM-dd HH:mm:ss 'UTC'"),
             "Original SHA-256: " + originalHash,
-            "Demo electronic signature. Identity is based on link possession." };
+            admin ? "Demo electronic signature. Authenticated firm administrator." : "Demo electronic signature. Identity is based on link possession." };
         var commands = new StringBuilder("BT /F1 12 Tf 48 740 Td ");
         foreach (var line in lines) commands.Append('(').Append(Escape(line)).Append(") Tj 0 -32 Td ");
         commands.Append("ET");

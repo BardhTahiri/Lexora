@@ -48,6 +48,8 @@ public static class WorkspaceHosting
         builder.Services.AddScoped<IDocumentService, DocumentService>();
         builder.Services.AddScoped<ISignatureRequestService, SignatureRequestService>();
         builder.Services.AddScoped<ISignatureRequestStore, SignatureRequestStore>();
+        builder.Services.AddScoped<IAdminSignatureService, AdminSignatureService>();
+        builder.Services.AddScoped<IAdminSignatureStore, AdminSignatureStore>();
         builder.Services.AddScoped<IPublicSignatureService, PublicSignatureService>();
         builder.Services.AddScoped<IPublicSignatureStore, PublicSignatureStore>();
         builder.Services.AddSingleton<ISignedPdfBuilder, SignedPdfBuilder>();

@@ -333,6 +333,9 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AdminUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<byte[]>("Content")
                         .IsRequired()
                         .HasColumnType("bytea");
@@ -348,7 +351,7 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
-                    b.Property<Guid>("SignatureRequestId")
+                    b.Property<Guid?>("SignatureRequestId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("SignedAt")
@@ -371,6 +374,8 @@ namespace Lexora.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AdminUserId");
+
                     b.HasIndex("SignatureRequestId")
                         .IsUnique();
 
@@ -380,6 +385,8 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                     b.ToTable("SignedRecords", t =>
                         {
                             t.HasCheckConstraint("CK_SignedRecord_Content", "octet_length(\"Content\") > 0");
+
+                            t.HasCheckConstraint("CK_SignedRecord_SignerSource", "(\"SignatureRequestId\" IS NULL) <> (\"AdminUserId\" IS NULL)");
                         });
                 });
 
@@ -656,11 +663,15 @@ namespace Lexora.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Lexora.Domain.Matters.SignedRecord", b =>
                 {
+                    b.HasOne("Lexora.Infrastructure.Persistence.AdminUser", null)
+                        .WithMany()
+                        .HasForeignKey("AdminUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Lexora.Domain.Matters.SignatureRequest", null)
                         .WithOne()
                         .HasForeignKey("Lexora.Domain.Matters.SignedRecord", "SignatureRequestId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Lexora.Domain.Matters.MatterDocument", null)
                         .WithOne()

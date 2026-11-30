@@ -36,13 +36,18 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
         model.Entity<SignedRecord>(r =>
         {
             r.HasOne<SignatureRequest>().WithOne().HasForeignKey<SignedRecord>(x => x.SignatureRequestId).OnDelete(DeleteBehavior.Restrict);
+            r.HasOne<AdminUser>().WithMany().HasForeignKey(x => x.AdminUserId).OnDelete(DeleteBehavior.Restrict);
             r.HasOne<MatterDocument>().WithOne().HasForeignKey<SignedRecord>(x => new { x.DocumentId, x.MatterId })
                 .HasPrincipalKey<MatterDocument>(x => new { x.Id, x.MatterId }).OnDelete(DeleteBehavior.Restrict);
             r.Property(x => x.SignerName).HasMaxLength(120);
             r.Property(x => x.TypedSignature).HasMaxLength(120);
             r.Property(x => x.OriginalSha256).HasMaxLength(64);
             r.Property(x => x.SignedSha256).HasMaxLength(64);
-            r.ToTable(t => t.HasCheckConstraint("CK_SignedRecord_Content", "octet_length(\"Content\") > 0"));
+            r.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_SignedRecord_Content", "octet_length(\"Content\") > 0");
+                t.HasCheckConstraint("CK_SignedRecord_SignerSource", "(\"SignatureRequestId\" IS NULL) <> (\"AdminUserId\" IS NULL)");
+            });
         });
         model.Entity<EmailOutbox>(e =>
         {

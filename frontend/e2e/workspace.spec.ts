@@ -25,6 +25,61 @@ async function navigate(page: Page, name: string) {
 }
 
 const sizes = [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]
+test('Admin signs an exact PDF version and can download it after reload', async ({ page }, testInfo) => {
+  await signIn(page)
+  await expect(page.getByRole('heading', { name: 'Practice overview' })).toBeVisible()
+  const { displayName } = await (await page.request.get('/api/auth/session')).json()
+  const dashboard = await (await page.request.get('/api/dashboard')).json()
+  const matterId = dashboard.recentMatters[0].id
+  const documents = `/api/matters/${matterId}/documents`
+  const { token } = await (await page.request.get('/api/auth/csrf')).json()
+  const filename = `Fictional Admin signing ${crypto.randomUUID().slice(0, 8)}.pdf`
+  const original = readFileSync(fileURLToPath(new URL('./fixtures/brief.pdf', import.meta.url)))
+  const uploaded = await page.request.post(documents, {
+    headers: { 'X-CSRF-Token': token },
+    multipart: { file: { name: filename, mimeType: 'application/pdf', buffer: original } },
+  })
+  expect(uploaded.status()).toBe(201)
+  const { id } = await uploaded.json()
+  await page.goto(`/workspace#matter/${matterId}/signatures`)
+  async function chooseVersion() {
+    await page.getByRole('listitem').filter({ hasText: filename }).getByRole('button', { name: 'Choose version' }).click()
+    await page.getByRole('button', { name: 'Signature requests for version 1' }).click()
+    return page.getByRole('region', { name: 'Admin signature', exact: true })
+  }
+  const panel = await chooseVersion()
+  await expect(panel.getByRole('link', { name: 'Review PDF (opens new tab)' })).toHaveAttribute('href', `${documents}/${id}`)
+  for (const size of sizes) {
+    await page.setViewportSize(size)
+    await panel.scrollIntoViewIfNeeded()
+    expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+    await panel.screenshot({ path: testInfo.outputPath(`admin-signing-${size.width}.png`) })
+  }
+  const sign = panel.getByRole('button', { name: 'Sign as Admin' })
+  await panel.getByLabel('Typed Admin signature').fill('Wrong Name')
+  await expect(sign).toBeDisabled()
+  await panel.getByRole('checkbox').check()
+  await sign.click()
+  await expect(panel.getByRole('alert')).toHaveText('Type your account name exactly as shown.')
+  await panel.getByLabel('Typed Admin signature').fill(displayName)
+  await sign.click()
+  await expect(page.getByText('Admin signature saved.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Prepare signature request' })).toBeDisabled()
+  await page.reload()
+  const signed = await chooseVersion()
+  await expect(signed.getByText(displayName, { exact: true })).toBeVisible()
+  const link = signed.getByRole('link', { name: 'Download Admin-signed PDF' })
+  const downloadEvent = page.waitForEvent('download')
+  await link.click()
+  const download = await downloadEvent
+  expect(download.suggestedFilename()).toBe('admin-signed-document.pdf')
+  const signedBytes = readFileSync((await download.path())!)
+  expect(signedBytes.subarray(0, 5).toString()).toBe('%PDF-')
+  expect(signedBytes.equals(original)).toBe(false)
+  const current = await page.request.get(`${documents}/${id}`)
+  expect((await current.body()).equals(original)).toBe(true)
+})
+
 test('Mailpit delivers a working signature review invitation', async ({ page, playwright }) => {
   const inbox = process.env.LEXORA_MAILPIT_URL
   test.skip(!inbox, 'Enable the local email worker and set LEXORA_MAILPIT_URL to run this test.')
@@ -401,7 +456,11 @@ test('authenticated workspace visual review at desktop, laptop, tablet and phone
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Practice overview' })).toBeVisible()
   page.on('pageerror', error => errors.push(error.message))
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('console', message => {
+    const expectedUnsigned = message.location().url.endsWith('/admin-signature') &&
+      message.text().includes('404') && message.text().startsWith('Failed to load resource')
+    if (message.type() === 'error' && !expectedUnsigned) errors.push(message.text())
+  })
   await navigate(page, 'Matter register')
   await page.getByRole('button', { name: 'New matter' }).click()
   const picker = page.getByRole('dialog', { name: 'New matter' })
