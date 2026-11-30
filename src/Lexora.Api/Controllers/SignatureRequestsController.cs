@@ -16,4 +16,10 @@ public class SignatureRequestsController : ControllerBase
     public async Task<IActionResult> Create(Guid matterId, Guid documentId, CreateSignatureRequestInput input, CancellationToken ct) => (await requests.CreateAsync(matterId, documentId, input, ct)).ToActionResult();
     [HttpPost("{id:guid}/revoke")]
     public async Task<IActionResult> Revoke(Guid matterId, Guid documentId, Guid id, CancellationToken ct) => (await requests.RevokeAsync(matterId, documentId, id, ct)).ToActionResult();
+    [HttpGet("{id:guid}/signed-pdf")]
+    public async Task<IActionResult> Signed(Guid matterId, Guid documentId, Guid id, CancellationToken ct)
+    {
+        Response.Headers["Content-Security-Policy"] = "sandbox; default-src 'none'";
+        return (await requests.SignedAsync(matterId, documentId, id, ct)).ToActionResult();
+    }
 }

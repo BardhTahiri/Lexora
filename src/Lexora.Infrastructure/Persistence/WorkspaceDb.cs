@@ -13,6 +13,7 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
 
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<SignatureRequest> SignatureRequests => Set<SignatureRequest>();
+    public DbSet<SignedRecord> SignedRecords => Set<SignedRecord>();
     public DbSet<EmailOutbox> EmailOutbox => Set<EmailOutbox>();
     public DbSet<MatterDocument> Documents => Set<MatterDocument>();
     public DbSet<Matter> Matters => Set<Matter>();
@@ -31,6 +32,17 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
             r.HasIndex(x => x.TokenHash).IsUnique();
             r.HasIndex(x => new { x.DocumentId, x.CreatedAt });
             r.ToTable(t => t.HasCheckConstraint("CK_SignatureRequest_Expiry", "\"ExpiresAt\" > \"CreatedAt\""));
+        });
+        model.Entity<SignedRecord>(r =>
+        {
+            r.HasOne<SignatureRequest>().WithOne().HasForeignKey<SignedRecord>(x => x.SignatureRequestId).OnDelete(DeleteBehavior.Restrict);
+            r.HasOne<MatterDocument>().WithOne().HasForeignKey<SignedRecord>(x => new { x.DocumentId, x.MatterId })
+                .HasPrincipalKey<MatterDocument>(x => new { x.Id, x.MatterId }).OnDelete(DeleteBehavior.Restrict);
+            r.Property(x => x.SignerName).HasMaxLength(120);
+            r.Property(x => x.TypedSignature).HasMaxLength(120);
+            r.Property(x => x.OriginalSha256).HasMaxLength(64);
+            r.Property(x => x.SignedSha256).HasMaxLength(64);
+            r.ToTable(t => t.HasCheckConstraint("CK_SignedRecord_Content", "octet_length(\"Content\") > 0"));
         });
         model.Entity<EmailOutbox>(e =>
         {

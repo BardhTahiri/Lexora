@@ -30,11 +30,18 @@ public class SignatureRequestService : ISignatureRequestService
     }
     public async Task<ApiResponse> RevokeAsync(Guid matterId, Guid documentId, Guid id, CancellationToken ct) =>
         await store.RevokeAsync(matterId, documentId, id, clock.GetUtcNow(), ct) ? new SuccessfulResponse(statusCode: 204) : new ErrorResponse("Request not found or matter archived.", 404);
+    public async Task<ApiResponse> SignedAsync(Guid matterId, Guid documentId, Guid id, CancellationToken ct)
+    {
+        var record = await store.SignedAsync(matterId, documentId, id, ct);
+        return record is null ? new ErrorResponse("Signed PDF not found.", 404) :
+            new SuccessfulResponse(new PdfContent { Bytes = record.Content, DownloadName = "signed-document.pdf" });
+    }
     private static SignatureRequestDetails Details(SignatureRequest r, DateTimeOffset now) => new()
     {
         Id = r.Id, DocumentId = r.DocumentId, SignerName = r.SignerName, Email = r.Email, ExpiresAt = r.ExpiresAt,
-        SentAt = r.SentAt, ViewedAt = r.ViewedAt,
-        Status = r.RevokedAt.HasValue ? "Revoked" : r.ExpiresAt <= now ? "Expired"
+        SentAt = r.SentAt, ViewedAt = r.ViewedAt, StartedAt = r.StartedAt, SignedAt = r.SignedAt,
+        Status = r.SignedAt.HasValue ? "Signed" : r.RevokedAt.HasValue ? "Revoked"
+            : r.ExpiresAt <= now ? "Expired" : r.StartedAt.HasValue ? "Started"
             : r.ViewedAt.HasValue ? "Viewed" : r.SentAt.HasValue ? "Sent"
             : r.DeliveryFailedAt.HasValue ? "Delivery failed" : "Prepared"
     };

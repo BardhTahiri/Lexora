@@ -11,6 +11,31 @@ public class PublicSignatureService : IPublicSignatureService
     public PublicSignatureService(IPublicSignatureStore store, TimeProvider clock) { this.store = store; this.clock = clock; }
     public Task<ApiResponse> InspectAsync(string? token, CancellationToken ct) => ReadAsync(token, false, ct);
     public Task<ApiResponse> DownloadAsync(string? token, CancellationToken ct) => ReadAsync(token, true, ct);
+    public async Task<ApiResponse> StartAsync(string? token, CancellationToken ct)
+    {
+        var hash = TokenHash(token);
+        if (hash is null) return new ErrorResponse("Link unavailable.", 404);
+        return await store.StartAsync(hash, clock.GetUtcNow(), ct) == 204
+            ? new SuccessfulResponse(statusCode: 204) : new ErrorResponse("Link unavailable.", 404);
+    }
+
+    public async Task<ApiResponse> CompleteAsync(CompleteSignatureInput input, CancellationToken ct)
+    {
+        var hash = TokenHash(input.Token);
+        if (hash is null) return new ErrorResponse("Link unavailable.", 404);
+        var name = input.SignerName?.Trim() ?? "";
+        var signature = input.TypedSignature?.Trim() ?? "";
+        if (!input.Consent || name.Length is < 1 or > 120 || signature.Length is < 1 or > 120 ||
+            name.Any(char.IsControl) || signature.Any(char.IsControl) ||
+            !string.Equals(name, signature, StringComparison.OrdinalIgnoreCase))
+            return new ErrorResponse("Confirm consent, your name, and a typed signature.");
+        var status = await store.CompleteAsync(hash, name, signature, clock.GetUtcNow(), ct);
+        return status == 204 ? new SuccessfulResponse(statusCode: 204) :
+            new ErrorResponse(status == 409 ? "This document version has already been signed." : "Link unavailable.", status);
+    }
+
+    private static string? TokenHash(string? token) => token is { Length: 64 } && token.All(Uri.IsHexDigit)
+        ? Convert.ToHexString(SHA256.HashData(Convert.FromHexString(token))) : null;
 
     private async Task<ApiResponse> ReadAsync(string? token, bool download, CancellationToken ct)
     {
@@ -29,7 +54,8 @@ public class PublicSignatureService : IPublicSignatureService
             return new SuccessfulResponse(new PdfContent { Bytes = found.Value.Content!, DownloadName = found.Value.DocumentName });
 
         return new SuccessfulResponse(new SignaturePreview { SignerName = found.Value.Request.SignerName,
-            DocumentName = found.Value.DocumentName, Version = found.Value.Version, ExpiresAt = found.Value.Request.ExpiresAt });
+            DocumentName = found.Value.DocumentName, Version = found.Value.Version, ExpiresAt = found.Value.Request.ExpiresAt,
+            SignedAt = found.Value.Request.SignedAt });
     }
 
     private async Task<(Lexora.Domain.Matters.SignatureRequest Request, string DocumentName, int Version, byte[]? Content)?> DownloadResultAsync(

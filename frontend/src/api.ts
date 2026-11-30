@@ -1,6 +1,6 @@
 export interface Admin { displayName: string; email: string }
-export interface SignaturePreview { signerName: string; documentName: string; version: number; expiresAt: string }
-export interface SignatureRequest { id: string; documentId: string; signerName: string; email: string; expiresAt: string; sentAt: string | null; viewedAt: string | null; status: 'Prepared' | 'Sent' | 'Viewed' | 'Delivery failed' | 'Expired' | 'Revoked' }
+export interface SignaturePreview { signerName: string; documentName: string; version: number; expiresAt: string; signedAt: string | null }
+export interface SignatureRequest { id: string; documentId: string; signerName: string; email: string; expiresAt: string; sentAt: string | null; viewedAt: string | null; startedAt: string | null; signedAt: string | null; status: 'Prepared' | 'Sent' | 'Viewed' | 'Started' | 'Signed' | 'Delivery failed' | 'Expired' | 'Revoked' }
 export interface ClientDetails { id: string; name: string }
 export interface DocumentDetails { id: string; name: string; size: number; version: number; createdAt: string }
 export interface MatterNote { id: string; body: string; authorName: string; createdAt: string }
@@ -42,6 +42,10 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 
 export const api = {
   inspectSignature: (token: string) => request<SignaturePreview>('public/signature/inspect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }),
+  startSignature: (token: string) => request<void>('public/signature/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }),
+  completeSignature: (token: string, signerName: string, typedSignature: string) => request<void>('public/signature/complete', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, signerName, typedSignature, consent: true }),
+  }),
   signaturePdf: async (token: string) => {
     const response = await fetchResponse('public/signature/pdf', {
       method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),

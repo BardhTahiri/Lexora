@@ -13,5 +13,7 @@ public class SignatureRequest
     public string? TokenHash { get; set; }
     public DateTimeOffset? SentAt { get; set; }
     public DateTimeOffset? ViewedAt { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? SignedAt { get; set; }
     public DateTimeOffset? DeliveryFailedAt { get; set; }
 }

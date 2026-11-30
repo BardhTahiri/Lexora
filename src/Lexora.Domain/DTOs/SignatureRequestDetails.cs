@@ -15,5 +15,7 @@ public class SignatureRequestDetails
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? SentAt { get; set; }
     public DateTimeOffset? ViewedAt { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? SignedAt { get; set; }
     public string Status { get; set; } = "";
 }

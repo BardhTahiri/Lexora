@@ -2,9 +2,15 @@
 
 ## Public signature review
 
-`POST /api/public/signature/inspect` accepts `{ "token": "64 hexadecimal characters" }` without an Admin session or CSRF cookie. A valid token returns 200 with `signerName`, `documentName`, `version`, and `expiresAt`. Malformed, unknown, expired, revoked or archived links return the same 404. The endpoint disables caching and limits attempts by IP. The token belongs in the request body, not the URL path. The `/sign#TOKEN` page reads and immediately removes the fragment before calling this endpoint. Inspection does not mark the request Viewed or permit signing yet.
+`POST /api/public/signature/inspect` accepts `{ "token": "64 hexadecimal characters" }` without an Admin session or CSRF cookie. A valid token returns 200 with `signerName`, `documentName`, `version`, `expiresAt`, and nullable `signedAt`. Malformed, unknown, expired, revoked or archived links return the same 404. The endpoint disables caching and limits attempts by IP. The token belongs in the request body, not the URL path. The `/sign#TOKEN` page reads and immediately removes the fragment before calling this endpoint. Inspection does not mark the request Viewed or start signing.
 
 `POST /api/public/signature/pdf` accepts the same JSON and checks the invitation again on every download. It returns 200 with the original `application/pdf` bytes as an attachment, including when later versions exist. It shares the inspection endpoint's 404 behavior, IP rate limit and no-store policy. Both endpoints reject invalid JSON with 400, oversized bodies with 413 and rate-limited requests with 429. The first successful download records `ViewedAt`; retries preserve its timestamp. Inspection remains read-only.
+
+`POST /api/public/signature/start` accepts `{ "token": "..." }` and records `StartedAt` once for an active, unsigned invitation. `POST /api/public/signature/complete` accepts `{ "token": "...", "signerName": "...", "typedSignature": "...", "consent": true }`. The invited name must match, ignoring case. Completion requires a prior Start, an active matter and a valid invitation. It appends a certificate page, saves the signed PDF and both SHA-256 hashes, and records `SignedAt` in one transaction. A second completion returns 409. Missing consent or mismatched name returns 400. Invalid, expired or revoked links return 404. Both routes are rate limited.
+
+The authenticated Admin can download `GET /api/matters/{matterId}/documents/{documentId}/signature-requests/{id}/signed-pdf`. It returns the signed PDF as an attachment, or 404 for a missing record or archived matter. The original version stays available through the document route.
+
+Starting requires a prior successful PDF download. The typed signature must match the signer name, ignoring case. Inspection also returns nullable `signedAt` so a client who reopens the invitation sees its completed state.
 
 ## Signature request preparation
 

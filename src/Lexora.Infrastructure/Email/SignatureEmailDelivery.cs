@@ -45,7 +45,8 @@ public class SignatureEmailDelivery
 
         var request = await db.SignatureRequests.SingleAsync(r => r.Id == entry.SignatureRequestId, ct);
         var archived = await db.Matters.AnyAsync(m => m.Id == request.MatterId && m.ArchivedAt != null, ct);
-        if (archived || request.RevokedAt.HasValue || request.ExpiresAt <= clock.GetUtcNow() || request.SentAt.HasValue)
+        if (archived || request.RevokedAt.HasValue || request.SignedAt.HasValue ||
+            request.ExpiresAt <= clock.GetUtcNow() || request.SentAt.HasValue)
         {
             db.EmailOutbox.Remove(entry);
         }

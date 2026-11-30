@@ -11,4 +11,5 @@ public class SignaturePreview
     public string DocumentName { get; set; } = "";
     public int Version { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? SignedAt { get; set; }
 }
