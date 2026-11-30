@@ -72,9 +72,12 @@ export const api = {
     write<MatterTask>(`matters/${matterId}/tasks`, { title, dueDate }),
   completeTask: (matterId: string, id: string, completed: boolean) =>
     write<void>(`matters/${matterId}/tasks/${id}/completion`, { completed }, 'PUT'),
-  matters: (search: string, status: string, page: number, signal: AbortSignal) => {
+  matter: (id: string, signal: AbortSignal) => request<Matter>('matters/' + id, { signal }),
+  matters: (search: string, status: string, page: number, signal: AbortSignal, priority = '', sort = 'newest') => {
     const params = new URLSearchParams({ search, page: String(page) })
     if (status) params.set('status', status)
+    if (priority) params.set('priority', priority)
+    if (sort !== 'newest') params.set('sort', sort)
     return request<{ items: Matter[]; hasNext: boolean }>('matters?' + params, { signal })
   },
   archiveMatter: (id: string) => write<void>('matters/' + id + '/archive'),

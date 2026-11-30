@@ -24,7 +24,7 @@ export function MatterNotes({ matterId }: { matterId: string }) {
   }, [error, cache])
   const unavailable = error instanceof ApiError && error.status === 404
   return <section className="matter-notes" aria-labelledby="notes-title">
-    <h3 id="notes-title">Internal notes</h3>
+    <h2 id="notes-title">Internal notes</h2>
     <p id="notes-help">Visible to workspace admins. Notes are kept as written; add a new note for corrections.</p>
     <form onSubmit={event => {
       event.preventDefault()
@@ -32,14 +32,14 @@ export function MatterNotes({ matterId }: { matterId: string }) {
       setMessage(''); add.mutate()
     }}>
       <label htmlFor="note-body">New note</label>
-      <textarea id="note-body" rows={4} required maxLength={4000} value={body}
+      <textarea id="note-body" name="note" autoComplete="off" rows={4} required maxLength={4000} value={body}
         aria-describedby="notes-help note-count" disabled={add.isPending || unavailable}
         onChange={event => setBody(event.target.value)} />
       <div className="note-form-footer"><small id="note-count">{body.length}/4000 characters</small>
         <button className="primary" disabled={add.isPending || unavailable}>{add.isPending ? 'Saving…' : 'Add note'}</button></div>
     </form>
     {message && <p role="status">{message}</p>}
-    {error && <p role="alert">{unavailable ? 'This matter is no longer available. Close and reopen it.'
+    {error && <p role="alert">{unavailable ? 'This matter is no longer available. Return to the matter register.'
       : error instanceof ApiError && error.status === 400 ? 'Enter a note of up to 4000 characters.'
         : 'Could not save or load notes. Your draft is kept here; please try again.'}</p>}
     {notes.isPending ? <p>Loading notes…</p> : notes.isError ?

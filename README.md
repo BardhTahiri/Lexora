@@ -1,6 +1,6 @@
 # Lexora
 
-Lexora is a legal matter workspace for the Amanet take-home. Milestone 1 delivers administrator sign-in and a read-only practice dashboard backed by PostgreSQL. The demo contains five fictional clients and six matters. Select a matter or deadline to inspect its file summary.
+Lexora is a legal matter workspace for the Amanet take-home. It includes client and matter records, tasks, notes, PDF version history and client signing by invitation. The public landing page introduces the platform; choose **Open workspace** to sign in. The demo contains fictional data.
 
 ## Run the local demo
 
@@ -12,6 +12,8 @@ docker compose up --build --wait app
 ```
 
 Open the [local workspace](http://127.0.0.1:5080). Sign in with **admin@lexora.example** and the value of **DEMO_ADMIN_PASSWORD** in the generated root `.env`. Each checkout generates its own credentials. The setup command preserves an existing file. Keep it with its database volume between runs.
+
+The landing page is `/`, administrator access is `/workspace`, and invitation links remain `/sign#TOKEN`. Existing workspace hash bookmarks remain supported. The frontend presentation decision is documented in [ADR 0015](docs/decisions/0015-frontend-redesign.md).
 
 The first build downloads the SDK, packages and base images. The initializer applies EF migrations and seeds the demo before the web service starts. Reopening the app preserves matter IDs, dates and the administrator’s password. `docker compose down` stops the services and retains named volumes. Use `LEXORA_PORT` in `.env` to change the host port if needed.
 

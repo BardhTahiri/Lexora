@@ -470,6 +470,12 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(MatterStatus.Open, matter.Status);
             Assert.Null(matter.Deadline);
             var editPath = $"/api/matters/{id}";
+            using (var anonymous = Client())
+                Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(editPath)).StatusCode);
+            using var detail = System.Text.Json.JsonDocument.Parse(await http.GetStringAsync(editPath));
+            Assert.Equal(id, detail.RootElement.GetProperty("id").GetGuid());
+            Assert.Equal(client.Name, detail.RootElement.GetProperty("client").GetString());
+            Assert.Equal("open", detail.RootElement.GetProperty("status").GetString());
             var update = new EditMatterInput { Title = "Revised file", Practice = "Corporate", Summary = "Updated brief",
                 Status = MatterStatus.InReview, Priority = MatterPriority.High, Deadline = new DateOnly(2000, 1, 1) };
             Assert.Equal(HttpStatusCode.BadRequest, (await http.PutAsJsonAsync(editPath, update)).StatusCode);
@@ -500,6 +506,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             var archived = await db.Matters.AsNoTracking().SingleAsync(m => m.Id == id);
             Assert.NotNull(archived.ArchivedAt);
             Assert.DoesNotContain(id.ToString(), await http.GetStringAsync(search));
+            Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(editPath)).StatusCode);
             Assert.Equal(revised.Status, archived.Status);
             Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, archivePath)).StatusCode);
             Assert.Equal(archived.ArchivedAt, await db.Matters.Where(m => m.Id == id).Select(m => m.ArchivedAt).SingleAsync());
@@ -521,7 +528,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
         var client = new Client("Pagination Studio");
         for (var i = 0; i < 26; i++)
             db.Matters.Add(new Matter(client, $"PAGE-{i:D2}", "Lease", "Property", "Review",
-                MatterStatus.Open, MatterPriority.Normal, WorkspaceFixture.SeedDate, null));
+                MatterStatus.Open, i == 25 ? MatterPriority.High : MatterPriority.Normal, WorkspaceFixture.SeedDate, null));
         await db.SaveChangesAsync();
         try
         {
@@ -531,6 +538,11 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             using var last = System.Text.Json.JsonDocument.Parse(await http.GetStringAsync("/api/matters?search=page-&page=2"));
             Assert.False(last.RootElement.GetProperty("hasNext").GetBoolean());
             Assert.Equal("PAGE-25", Assert.Single(last.RootElement.GetProperty("items").EnumerateArray()).GetProperty("reference").GetString());
+            using var high = System.Text.Json.JsonDocument.Parse(
+                await http.GetStringAsync("/api/matters?search=pagination&priority=High&sort=Title"));
+            Assert.Equal("PAGE-25", Assert.Single(high.RootElement.GetProperty("items").EnumerateArray()).GetProperty("reference").GetString());
+            Assert.False(high.RootElement.GetProperty("hasNext").GetBoolean());
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync("/api/matters?sort=invalid")).StatusCode);
         }
         finally
         {

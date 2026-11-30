@@ -29,7 +29,7 @@ export function MatterTasks({ matterId }: { matterId: string }) {
   const unavailable = error instanceof ApiError && error.status === 404
   const busy = add.isPending || pendingCompletion !== null
   return <section className="matter-tasks" aria-labelledby="tasks-title">
-    <h3 id="tasks-title">Tasks</h3>
+    <h2 id="tasks-title">Tasks</h2>
     <p className="task-hint">Keep track of the next steps for this matter.</p>
     <form ref={form} onSubmit={event => {
       event.preventDefault()
@@ -48,7 +48,7 @@ export function MatterTasks({ matterId }: { matterId: string }) {
       </fieldset>
     </form>
     <p role="status" className="task-hint">{message}</p>
-    {error && <div role="alert"><p>{unavailable ? 'This task or matter is no longer available. Close and reopen the matter.'
+    {error && <div role="alert"><p>{unavailable ? 'This task or matter is no longer available. Return to the matter register.'
       : error instanceof ApiError && error.status === 400 ? 'Check the task title and date.' : 'Could not update or load tasks. Please try again.'}</p>
       {tasks.isError && !unavailable && <button className="secondary" onClick={() => void tasks.refetch()}>Retry tasks</button>}</div>}
     {tasks.isPending ? <p role="status">Loading tasks…</p> : tasks.data && <>

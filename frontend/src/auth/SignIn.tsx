@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { ArrowRight, Eye, EyeOff, LockKeyhole } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, LockKeyhole, FileCheck2, Check } from 'lucide-react'
 import { api, ApiError, type Admin } from '../api'
 import { Brand } from '../components/Brand'
 
@@ -22,6 +22,7 @@ export function SignIn({ onSuccess }: { onSuccess: (admin: Admin) => void }) {
   return <main className="signin">
     <section className="signin-form">
       <Brand />
+      <a href="/" className="auth-home">Back to Lexora</a>
       <div className="signin-inner">
         <div className="small-heading"><span className="gold-rule" /> Admin workspace</div>
         <h1>Welcome back.</h1>
@@ -42,6 +43,6 @@ export function SignIn({ onSuccess }: { onSuccess: (admin: Admin) => void }) {
       </div>
       <div className="signin-foot"><LockKeyhole size={14} /> Private administrator access</div>
     </section>
-    <figure className="signin-art"><div className="photo" /><figcaption className="art-caption">Supreme Court Building, Washington, D.C.<br />Photograph by Carol M. Highsmith</figcaption></figure>
+    <section className="signin-art" aria-label="Your legal workspace"><div className="auth-art-inner"><p>Connected by the matter.</p><h2>The details.<br />The documents.<br />The next step.</h2><div className="auth-file"><FileCheck2 size={32} /><strong>One place for the whole file.</strong><span><Check size={16} /> Matters, documents and signatures</span></div></div></section>
   </main>
 }

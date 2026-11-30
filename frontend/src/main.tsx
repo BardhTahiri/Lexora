@@ -1,8 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import '@fontsource/newsreader/latin-400.css'
 import './styles.css'
+import './visual.css'
+import { Landing } from './landing/Landing'
 import { api, ApiError } from './api'
 import { Feedback } from './components/Feedback'
 import { SignIn } from './auth/SignIn'
@@ -32,4 +33,8 @@ function App() {
   return session.data ? <Workspace admin={session.data} onLogout={endSession} />
     : <SignIn onSuccess={admin => { client.removeQueries({ queryKey: ['dashboard'] }); client.setQueryData(['session'], admin) }} />
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><QueryClientProvider client={client}>{window.location.pathname === '/sign' ? <SignPreview /> : <App />}</QueryClientProvider></StrictMode>)
+// Preserve existing bookmarked workspace hashes while allowing landing anchors to reload.
+const workspaceHashes = ['#overview', '#matters', '#deadlines', '#clients', '#register', '#main']
+const showLanding = ['/', '/index.html'].includes(window.location.pathname) &&
+  !workspaceHashes.includes(window.location.hash) && !window.location.hash.startsWith('#matter/')
+createRoot(document.getElementById('root')!).render(<StrictMode><QueryClientProvider client={client}>{window.location.pathname === '/sign' ? <SignPreview /> : showLanding ? <Landing /> : <App />}</QueryClientProvider></StrictMode>)
