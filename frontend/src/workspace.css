@@ -84,9 +84,8 @@
 }
 .work-sidebar-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 7px 16px; }
 .work-sidebar-head > a { display: inline-flex; }
-.work-sidebar .brand { margin: 0; font-size: 24px; letter-spacing: -.055em; gap: 9px; }
-.work-sidebar .brand-mark { width: 30px; height: 30px; }
-.work-sidebar .brand-mark svg { width: 19px; }
+.work-sidebar .brand { margin: 0; }
+.work-sidebar .brand img { width: 160px; }
 .work-sidebar .work-nav-toggle { display: none; }
 .work-sidebar #work-nav { display: block; width: 100%; }
 .work-nav-group { display: grid; gap: 3px; padding-bottom: var(--work-space-5); }
