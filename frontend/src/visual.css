@@ -7,9 +7,7 @@ a { color:inherit; }
 :focus-visible { outline:2px solid #a5efd2; outline-offset:4px; }
 input,select,textarea { color:var(--ink); background:#0d1713; accent-color:#a5efd2; }
 input::placeholder,textarea::placeholder { color:#9cadA5; }
-.brand { font:500 29px/1 'Inter Variable',sans-serif; letter-spacing:-1.5px; }
-.brand > span:last-child { padding:0; }
-.brand-mark { color:#0b1711; background:#a5efd2; border-radius:8px; width:33px; height:33px; }
+.brand { line-height: 0; }
 .primary { background:#a5efd2; color:#10221a; padding:0 22px; border:1px solid #a5efd2; min-height:48px; text-decoration:none; }
 .primary:hover { background:#c1f6e1; border-color:#c1f6e1; transform:translateY(-2px); }
 .secondary { background:#16231d; color:var(--ink); border-color:#466052; min-height:44px; }
@@ -172,7 +170,7 @@ dialog dt,.reference { font-size:12px; }
 .landing-footer .landing-wrap { display:flex; gap:32px; align-items:center; justify-content:space-between; }
 .landing-footer span,.landing-footer a { font-size:12px; color:#b2c5b8; }
 .landing-footer a { display:flex; gap:8px; align-items:center; min-height:44px; }
-.landing-footer .brand > span:last-child { font-size:28px; color:#e5f0e8; }
+.landing-footer .brand img { width: 165px; }
 @media (max-width:1050px) {
  .hero-layout { column-gap:24px; } .landing-wrap { width:calc(100% - 64px); }
  .platform-grid,.signature-story { gap:32px; }
