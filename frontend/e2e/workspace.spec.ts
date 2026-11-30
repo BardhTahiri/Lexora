@@ -62,6 +62,23 @@ test('Mailpit delivers a working signature review invitation', async ({ page, pl
   } finally {
     await anonymous.dispose()
   }
+  await page.context().clearCookies()
+  await page.goto(link)
+  await expect(page).toHaveURL(/\/sign$/)
+  await expect(page.getByRole('heading', { name: 'Fictional invitation.pdf' })).toBeVisible()
+  const pending = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download PDF' }).click()
+  const downloaded = await pending
+  expect(readFileSync((await downloaded.path())!)).toEqual(bytes)
+  await page.getByRole('button', { name: 'Start signing' }).click()
+  await page.getByLabel('Your full name', { exact: true }).fill('Jordan Example')
+  await page.getByLabel('Type your full name as your signature').fill('Jordan Example')
+  await page.getByRole('checkbox', { name: /I reviewed this PDF version/ }).check()
+  await page.getByRole('button', { name: 'Sign document' }).click()
+  await expect(page.getByText('Signed. The firm can now download the signed PDF.')).toBeVisible()
+  await page.goto('/')
+  await page.goto(link)
+  await expect(page.getByText(/Signed on/)).toBeVisible()
 })
 test('public review removes the token fragment and handles an unavailable link', async ({ page }) => {
   await page.goto('/sign#' + 'A'.repeat(64))

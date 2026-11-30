@@ -294,10 +294,16 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("SignedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("SignerName")
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("TokenHash")
                         .HasMaxLength(64)
@@ -318,6 +324,62 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                     b.ToTable("SignatureRequests", t =>
                         {
                             t.HasCheckConstraint("CK_SignatureRequest_Expiry", "\"ExpiresAt\" > \"CreatedAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("Lexora.Domain.Matters.SignedRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MatterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OriginalSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("SignatureRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("SignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SignedSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SignerName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("TypedSignature")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SignatureRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("DocumentId", "MatterId")
+                        .IsUnique();
+
+                    b.ToTable("SignedRecords", t =>
+                        {
+                            t.HasCheckConstraint("CK_SignedRecord_Content", "octet_length(\"Content\") > 0");
                         });
                 });
 
@@ -588,6 +650,22 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("DocumentId", "MatterId")
                         .HasPrincipalKey("Id", "MatterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Lexora.Domain.Matters.SignedRecord", b =>
+                {
+                    b.HasOne("Lexora.Domain.Matters.SignatureRequest", null)
+                        .WithOne()
+                        .HasForeignKey("Lexora.Domain.Matters.SignedRecord", "SignatureRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Lexora.Domain.Matters.MatterDocument", null)
+                        .WithOne()
+                        .HasForeignKey("Lexora.Domain.Matters.SignedRecord", "DocumentId", "MatterId")
+                        .HasPrincipalKey("Lexora.Domain.Matters.MatterDocument", "Id", "MatterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

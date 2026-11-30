@@ -1,12 +1,14 @@
 using Lexora.Application.Interfaces;
 using Lexora.Domain.Matters;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 namespace Lexora.Infrastructure.Persistence;
 
 public class PublicSignatureStore : IPublicSignatureStore
 {
     private readonly WorkspaceDb db;
-    public PublicSignatureStore(WorkspaceDb db) { this.db = db; }
+    private readonly ISignedPdfBuilder builder;
+    public PublicSignatureStore(WorkspaceDb db, ISignedPdfBuilder builder) { this.db = db; this.builder = builder; }
     public async Task<(SignatureRequest Request, string DocumentName, int Version, byte[]? Content)?> FindAsync(
         string hash, DateTimeOffset now, bool includeContent, CancellationToken ct)
     {
@@ -40,5 +42,50 @@ public class PublicSignatureStore : IPublicSignatureStore
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return (request, document.Name, document.Version, document.Content);
+    }
+
+    public async Task<int> StartAsync(string hash, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var request = await LockActiveRequest(hash, now, ct);
+        if (request is null || request.ViewedAt is null ||
+            await db.SignedRecords.AnyAsync(r => r.DocumentId == request.DocumentId, ct)) return 404;
+        request.StartedAt ??= now;
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return 204;
+    }
+
+    public async Task<int> CompleteAsync(string hash, string signerName, string typedSignature, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var request = await LockActiveRequest(hash, now, ct);
+        if (request is null) return 404;
+        if (await db.SignedRecords.AnyAsync(r => r.DocumentId == request.DocumentId, ct)) return 409;
+        if (request.StartedAt is null || !string.Equals(signerName, request.SignerName, StringComparison.OrdinalIgnoreCase)) return 400;
+        var document = await db.Documents.AsNoTracking().SingleAsync(d => d.Id == request.DocumentId && d.MatterId == request.MatterId, ct);
+        var signed = builder.Build(document.Content, signerName, typedSignature, now, document.Sha256);
+        db.SignedRecords.Add(new SignedRecord
+        {
+            SignatureRequestId = request.Id, MatterId = request.MatterId, DocumentId = document.Id,
+            SignerName = signerName, TypedSignature = typedSignature, SignedAt = now,
+            OriginalSha256 = document.Sha256, SignedSha256 = Convert.ToHexString(SHA256.HashData(signed)), Content = signed
+        });
+        request.SignedAt = now;
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return 204;
+    }
+
+    private async Task<SignatureRequest?> LockActiveRequest(string hash, DateTimeOffset now, CancellationToken ct)
+    {
+        var rows = await db.SignatureRequests.FromSqlInterpolated($"""
+            SELECT r.* FROM "SignatureRequests" r
+            JOIN "Matters" m ON m."Id" = r."MatterId"
+            WHERE r."TokenHash" = {hash} AND r."RevokedAt" IS NULL
+              AND r."ExpiresAt" > {now} AND m."ArchivedAt" IS NULL
+            FOR UPDATE OF r, m
+            """).ToListAsync(ct);
+        return rows.SingleOrDefault();
     }
 }

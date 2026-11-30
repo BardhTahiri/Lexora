@@ -24,11 +24,15 @@ The first build downloads the SDK, packages and base images. The initializer app
 
 ### Try invitation delivery
 
+After an invitation arrives, the signer opens its link, downloads the PDF, chooses Start signing, types the invited name twice and confirms consent. The Admin request list then shows Signed and offers Download signed PDF. The original version remains available. Signing is a demo electronic signature based on possession of the email link; the certificate page records the signer text and UTC time.
+
 Set `LEXORA_SIGNATURE_EMAIL_ENABLED=true` in the root `.env`, then run `docker compose --profile mail up --build --wait app mailpit`. Prepare a signature request for a fictional recipient, then open the invitation from Mailpit. Use the configured loopback workspace address so the emailed link points to the same origin. The default workflow keeps sending disabled. Enabling the worker also processes valid requests already in the outbox.
 
 To run the real Mailpit browser check, set `LEXORA_MAILPIT_URL=http://127.0.0.1:8025` and run `npm run test:e2e -- --grep Mailpit` in `frontend`. Set `LEXORA_BASE_URL` too if you changed the app port.
 
 For a native or hosted API, enable delivery with `SignatureEmail__Enabled=true` and configure `SignatureEmail__PublicOrigin`, `SignatureEmail__Host`, `SignatureEmail__Port`, `SignatureEmail__StartTls`, and `SignatureEmail__From`. Use `SignatureEmail__Username` and `SignatureEmail__Password` from the environment or secret store when the SMTP relay requires credentials. Outside development the API requires a public HTTPS origin and SMTP STARTTLS. Retain the app's Data Protection keys across restarts and replicas because they decrypt pending invitations. Run the initializer before starting the upgraded API.
+
+If you run the API with `dotnet run` and the frontend with Vite, start Mailpit with `docker compose --profile mail up -d --no-deps mailpit`. Its SMTP port is available only on your computer at `127.0.0.1:1025` (or `MAILPIT_SMTP_PORT` in `.env`). In the PowerShell terminal that starts the API, set `SignatureEmail__Enabled=true`, `SignatureEmail__PublicOrigin=http://localhost:5173`, `SignatureEmail__Host=127.0.0.1`, `SignatureEmail__Port=1025`, `SignatureEmail__StartTls=false`, and `SignatureEmail__From=invitations@lexora.example`. Then restart `dotnet run --project src/Lexora.Api --launch-profile Lexora.Api`. If you serve the frontend from another address, use that address as `PublicOrigin`. The root `.env` only configures Compose; it does not configure a native `dotnet run` process. A Prepared request already in the local database is picked up after the worker starts, provided its link has not expired or been revoked.
 
 ## Verify
 

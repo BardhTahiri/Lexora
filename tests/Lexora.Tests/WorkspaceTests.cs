@@ -132,6 +132,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync(revokePath, null)).StatusCode);
             (await PostAsync(http, revokePath)).EnsureSuccessStatusCode();
             Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(inspectPath, new { token })).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync("/api/public/signature/start", new { token })).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(pdfPath, new { token })).StatusCode);
             var revokedAt = await db.SignatureRequests.Where(r => r.Id == prepared.Id).Select(r => r.RevokedAt).SingleAsync();
             (await PostAsync(http, revokePath)).EnsureSuccessStatusCode();
@@ -211,6 +212,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(document.Id, history.Items[2].Id);
             Assert.Equal(bytes, await http.GetByteArrayAsync(path + "/" + document.Id));
             Assert.Equal(newBytes, await http.GetByteArrayAsync(path + "/" + history.Items[0].Id));
+            Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync("/api/public/signature/start", new { token = activeToken })).StatusCode);
             using var publicPdf = await publicClient.PostAsJsonAsync(pdfPath, new { token = activeToken });
             publicPdf.EnsureSuccessStatusCode();
             Assert.Equal("application/pdf", publicPdf.Content.Headers.ContentType!.MediaType);
@@ -259,6 +261,36 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Empty(await db.EmailOutbox.AsNoTracking().ToListAsync());
             var sent = Assert.Single((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, row => row.Status == "Viewed");
             Assert.Equal(deliveryClock.Now, sent.SentAt);
+            var startPath = "/api/public/signature/start";
+            var completePath = "/api/public/signature/complete";
+            Assert.Equal(HttpStatusCode.NotFound, (await publicClient.PostAsJsonAsync(startPath, new { token = "bad" })).StatusCode);
+            (await publicClient.PostAsJsonAsync(startPath, new { token = activeToken })).EnsureSuccessStatusCode();
+            Assert.Equal("Started", Assert.Single((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, r => r.Id == sent.Id).Status);
+            Assert.Equal(HttpStatusCode.BadRequest, (await publicClient.PostAsJsonAsync(completePath,
+                new { token = activeToken, signerName = "Jordan Example", typedSignature = "Jordan Example", consent = false })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await publicClient.PostAsJsonAsync(completePath,
+                new { token = activeToken, signerName = "Someone Else", typedSignature = "Someone Else", consent = true })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await publicClient.PostAsJsonAsync(completePath,
+                new { token = activeToken, signerName = "Jordan Example", typedSignature = "X", consent = true })).StatusCode);
+            Assert.NotEmpty(new SignedPdfBuilder().Build(bytes, "Jordan Example", "Jordan Example", deliveryClock.Now, stored.Sha256));
+            var completions = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => publicClient.PostAsJsonAsync(completePath,
+                new { token = activeToken, signerName = "Jordan Example", typedSignature = "Jordan Example", consent = true })));
+            Assert.Single(completions, response => response.StatusCode == HttpStatusCode.NoContent);
+            Assert.Single(completions, response => response.StatusCode == HttpStatusCode.Conflict);
+            Assert.Equal("Signed", Assert.Single((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, r => r.Id == sent.Id).Status);
+            var signedPdf = await http.GetAsync(requestPath + "/" + sent.Id + "/signed-pdf");
+            signedPdf.EnsureSuccessStatusCode();
+            var signedBytes = await signedPdf.Content.ReadAsByteArrayAsync();
+            Assert.NotEqual(bytes, signedBytes);
+            using (var signedStream = new MemoryStream(signedBytes))
+            using (var signedDocument = PdfSharp.Pdf.IO.PdfReader.Open(signedStream, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))
+                Assert.Equal(2, signedDocument.PageCount);
+            Assert.Equal(bytes, await http.GetByteArrayAsync(path + "/" + document.Id));
+            var signedRecord = await db.SignedRecords.AsNoTracking().SingleAsync(r => r.SignatureRequestId == sent.Id);
+            Assert.Equal(stored.Sha256, signedRecord.OriginalSha256);
+            Assert.Equal(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(signedBytes)), signedRecord.SignedSha256);
+            Assert.Equal(HttpStatusCode.Conflict, (await PostAsync(http, requestPath, recipient)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await publicClient.GetAsync(requestPath + "/" + sent.Id + "/signed-pdf")).StatusCode);
 
             var latestRequestPath = path + "/" + history.Items[0].Id + "/signature-requests";
             (await PostAsync(http, latestRequestPath, recipient)).EnsureSuccessStatusCode();
@@ -287,6 +319,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
         finally
         {
             await db.EmailOutbox.Where(e => db.SignatureRequests.Any(r => r.Id == e.SignatureRequestId && r.MatterId == matterId)).ExecuteDeleteAsync();
+            await db.SignedRecords.Where(r => r.MatterId == matterId).ExecuteDeleteAsync();
             await db.SignatureRequests.Where(r => r.MatterId == matterId).ExecuteDeleteAsync();
             await db.Documents.Where(d => d.MatterId == matterId).ExecuteDeleteAsync();
             await db.Matters.Where(m => m.Id == matterId).ExecuteDeleteAsync();

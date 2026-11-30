@@ -25,4 +25,14 @@ public class PublicSignatureController : ControllerBase
         Response.Headers["Content-Security-Policy"] = "sandbox; default-src 'none'";
         return (await signatures.DownloadAsync(input.Token, ct)).ToActionResult();
     }
+
+    [HttpPost("start"), IgnoreAntiforgeryToken, RequestSizeLimit(1024)]
+    [EnableRateLimiting("public-link")]
+    public async Task<IActionResult> Start(InspectSignatureInput input, CancellationToken ct) =>
+        (await signatures.StartAsync(input.Token, ct)).ToActionResult();
+
+    [HttpPost("complete"), IgnoreAntiforgeryToken, RequestSizeLimit(2048)]
+    [EnableRateLimiting("public-link")]
+    public async Task<IActionResult> Complete(CompleteSignatureInput input, CancellationToken ct) =>
+        (await signatures.CompleteAsync(input, ct)).ToActionResult();
 }

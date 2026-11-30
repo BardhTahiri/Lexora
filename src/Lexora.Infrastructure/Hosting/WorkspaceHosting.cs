@@ -50,6 +50,7 @@ public static class WorkspaceHosting
         builder.Services.AddScoped<ISignatureRequestStore, SignatureRequestStore>();
         builder.Services.AddScoped<IPublicSignatureService, PublicSignatureService>();
         builder.Services.AddScoped<IPublicSignatureStore, PublicSignatureStore>();
+        builder.Services.AddSingleton<ISignedPdfBuilder, SignedPdfBuilder>();
         if (config.GetValue<bool>("SignatureEmail:Enabled"))
         {
             builder.Services.AddSingleton(SignatureEmailSettings.Read(config, builder.Environment));
@@ -154,7 +155,8 @@ public static class WorkspaceHosting
             GRANT SELECT, INSERT ON "SignatureRequests" TO lexora_app;
             GRANT SELECT, INSERT, DELETE ON "EmailOutbox" TO lexora_app;
             GRANT UPDATE ("Attempts", "NextAttemptAt") ON "EmailOutbox" TO lexora_app;
-            GRANT UPDATE ("RevokedAt", "SentAt", "ViewedAt", "DeliveryFailedAt") ON "SignatureRequests" TO lexora_app;
+            GRANT UPDATE ("RevokedAt", "SentAt", "ViewedAt", "StartedAt", "SignedAt", "DeliveryFailedAt") ON "SignatureRequests" TO lexora_app;
+            GRANT SELECT, INSERT ON "SignedRecords" TO lexora_app;
             GRANT UPDATE ("Name") ON "Documents" TO lexora_app;
             GRANT UPDATE ("CompletedAt") ON "MatterTasks" TO lexora_app;
             GRANT UPDATE ("ArchivedAt") ON "Matters" TO lexora_app;

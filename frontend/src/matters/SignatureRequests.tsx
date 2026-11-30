@@ -18,7 +18,7 @@ export function SignatureRequests({ matterId, documentId, documentLabel }: { mat
   const error = create.error ?? revoke.error ?? requests.error
   useEffect(() => { if (error instanceof ApiError && error.status === 401) void cache.invalidateQueries({ queryKey: ['session'] }) }, [error, cache])
   const pending = create.isPending || revoke.isPending
-  const isActive = (status: string) => status !== 'Revoked' && status !== 'Expired'
+  const isActive = (status: string) => status !== 'Revoked' && status !== 'Expired' && status !== 'Signed'
   return <section aria-label="Signature requests" className="matter-notes">
     <h4>Signature requests</h4>
     <p><strong>{documentLabel}</strong></p>
@@ -35,6 +35,9 @@ export function SignatureRequests({ matterId, documentId, documentLabel }: { mat
         <strong>{r.signerName}</strong><p>{r.email}</p><p>{r.status} · Expires {new Date(r.expiresAt).toLocaleString()}</p>
         {r.sentAt && <p>Sent {new Date(r.sentAt).toLocaleString()}</p>}
         {r.viewedAt && <p>Viewed {new Date(r.viewedAt).toLocaleString()}</p>}
+        {r.startedAt && <p>Started {new Date(r.startedAt).toLocaleString()}</p>}
+        {r.signedAt && <p>Signed {new Date(r.signedAt).toLocaleString()}</p>}
+        {r.status === 'Signed' && <a href={`/api/matters/${matterId}/documents/${documentId}/signature-requests/${r.id}/signed-pdf`}>Download signed PDF</a>}
         {r.status === 'Delivery failed' && <p>Check the email address and mail settings, then revoke this request to prepare a replacement.</p>}
         {isActive(r.status) && <button className="secondary" disabled={pending} onClick={() => { create.reset(); revoke.mutate(r.id) }}>Revoke request for {r.signerName}</button>}
       </li>)}</ul>}

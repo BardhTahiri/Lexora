@@ -15,6 +15,7 @@ public class SignatureRequestStore : ISignatureRequestStore
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (!await LockMatter(request.MatterId, ct) || !await db.Documents.AnyAsync(d => d.Id == request.DocumentId && d.MatterId == request.MatterId, ct)) return 404;
+        if (await db.SignedRecords.AnyAsync(r => r.DocumentId == request.DocumentId, ct)) return 409;
         if (await db.SignatureRequests.AnyAsync(r => r.DocumentId == request.DocumentId && r.RevokedAt == null && r.ExpiresAt > request.CreatedAt, ct)) return 409;
         db.SignatureRequests.Add(request);
         db.EmailOutbox.Add(new EmailOutbox { SignatureRequestId = request.Id, EncryptedToken = protector.Protect(token), CreatedAt = request.CreatedAt });
@@ -33,9 +34,13 @@ public class SignatureRequestStore : ISignatureRequestStore
         if (!await LockMatter(matterId, ct)) return false;
         var request = await db.SignatureRequests.SingleOrDefaultAsync(r => r.Id == id && r.MatterId == matterId && r.DocumentId == documentId, ct);
         if (request is null) return false;
-        request.RevokedAt ??= now;
+        if (request.SignedAt is null) request.RevokedAt ??= now;
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;
     }
+    public Task<SignedRecord?> SignedAsync(Guid matterId, Guid documentId, Guid id, CancellationToken ct) =>
+        db.SignedRecords.AsNoTracking().Where(r => r.MatterId == matterId && r.DocumentId == documentId &&
+            r.SignatureRequestId == id && db.Matters.Any(m => m.Id == matterId && m.ArchivedAt == null))
+            .SingleOrDefaultAsync(ct);
 }
