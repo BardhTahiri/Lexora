@@ -23,6 +23,7 @@ public class ResponseConvention : IApplicationModelConvention
                 "Auth.Login" or "Auth.Session" => new ProducesResponseTypeAttribute(typeof(AdminProfile), 200),
                 "Matters.Open" => new ProducesResponseTypeAttribute(typeof(Guid), 201),
                 "Matters.Search" => new ProducesResponseTypeAttribute(typeof(MatterPage), 200),
+                "Matters.Get" => new ProducesResponseTypeAttribute(typeof(MatterSummary), 200),
                 "MatterTasks.List" => new ProducesResponseTypeAttribute(typeof(MatterTaskPage), 200),
                 "MatterNotes.List" => new ProducesResponseTypeAttribute(typeof(MatterNotePage), 200),
                 "Documents.List" => new ProducesResponseTypeAttribute(typeof(DocumentPage), 200),
@@ -59,7 +60,7 @@ public class ResponseConvention : IApplicationModelConvention
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 403));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ValidationProblemDetails), 400));
             if (key is "Documents.Upload" or "Documents.UploadVersion") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 413));
-            if (controller.ControllerName is "Documents" or "MatterTasks" or "MatterNotes" || key is "Clients.Rename" or "Matters.Open" or "Matters.Edit" or "Matters.Archive")
+            if (controller.ControllerName is "Documents" or "MatterTasks" or "MatterNotes" || key is "Clients.Rename" or "Matters.Open" or "Matters.Edit" or "Matters.Archive" or "Matters.Get")
                 action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
             if (key == "Auth.Login")
                 action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 429));

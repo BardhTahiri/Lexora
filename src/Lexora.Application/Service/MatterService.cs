@@ -23,11 +23,18 @@ public class MatterService : IMatterService
     {
         const int size = 25;
         Validator.ValidateObject(query, new ValidationContext(query), true);
-        var rows = await matters.SearchAsync(query.Search?.Trim() ?? "", query.Status,
-            (query.Page - 1) * size, size + 1, ct);
+        var rows = await matters.SearchAsync(query, (query.Page - 1) * size, size + 1, ct);
         bool hasNext = rows.Count > size;
         if (hasNext) rows.RemoveAt(size);
         return new MatterPage { Items = rows, HasNext = hasNext };
+    }
+
+    public async Task<ApiResponse> GetAsync(Guid id, CancellationToken ct)
+    {
+        var matter = await matters.GetSummaryAsync(id, ct);
+        return matter is null
+            ? new ErrorResponse("The requested record was not found.", 404)
+            : new SuccessfulResponse(matter);
     }
 
     public async Task<ApiResponse> OpenAsync(Guid clientId, OpenMatterInput input, CancellationToken ct)
