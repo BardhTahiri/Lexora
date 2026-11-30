@@ -42,7 +42,7 @@ export function MatterDocuments({ matterId, signaturesOnly = false }: { matterId
   const title = signaturesOnly ? 'Signatures' : 'Documents'
   return <section className="work-feature" aria-labelledby="documents-title">
     <header className="work-feature-head"><h2 id="documents-title">{title}</h2>
-      <p>{signaturesOnly ? 'Choose a PDF version to prepare an invitation or view its signing status.' : 'Manage the PDFs and version history for this matter.'}</p>
+      <p>{signaturesOnly ? 'Choose a PDF version to sign as Admin, invite a client or check its signing status.' : 'Manage the PDFs and version history for this matter.'}</p>
     </header>
     {!signaturesOnly && <PdfUpload key={uploadKey} label="PDF file" action="Upload PDF" pending={upload.isPending}
       onUpload={file => { setMessage(''); upload.mutate(file) }} />}

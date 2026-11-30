@@ -1,4 +1,5 @@
 export interface Admin { displayName: string; email: string }
+export interface AdminSignature { documentId: string; signerName: string; signedAt: string }
 export interface SignaturePreview { signerName: string; documentName: string; version: number; expiresAt: string; signedAt: string | null }
 export interface SignatureRequest { id: string; documentId: string; signerName: string; email: string; expiresAt: string; sentAt: string | null; viewedAt: string | null; startedAt: string | null; signedAt: string | null; status: 'Prepared' | 'Sent' | 'Viewed' | 'Started' | 'Signed' | 'Delivery failed' | 'Expired' | 'Revoked' }
 export interface ClientDetails { id: string; name: string }
@@ -53,6 +54,12 @@ export const api = {
     return response.blob()
   },
   signatureRequests: (matterId: string, id: string, signal: AbortSignal) => request<SignatureRequest[]>(`matters/${matterId}/documents/${id}/signature-requests`, { signal }),
+  async adminSignature(matterId: string, id: string, signal: AbortSignal) {
+    try { return await request<AdminSignature>(`matters/${matterId}/documents/${id}/admin-signature`, { signal }) }
+    catch (error) { if (error instanceof ApiError && error.status === 404) return null; throw error }
+  },
+  signAsAdmin: (matterId: string, id: string, typedSignature: string, consent: boolean) =>
+    write<AdminSignature>(`matters/${matterId}/documents/${id}/admin-signature`, { typedSignature, consent }),
   createSignatureRequest: (matterId: string, id: string, signerName: string, email: string) => write<SignatureRequest>(`matters/${matterId}/documents/${id}/signature-requests`, { signerName, email }),
   revokeSignatureRequest: (matterId: string, id: string, requestId: string) => write<void>(`matters/${matterId}/documents/${id}/signature-requests/${requestId}/revoke`),
   renameDocument: (matterId: string, id: string, name: string) => write<void>(`matters/${matterId}/documents/${id}/name`, { name }, 'PUT'),

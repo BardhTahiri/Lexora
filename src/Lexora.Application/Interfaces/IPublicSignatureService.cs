@@ -22,5 +22,5 @@ public interface IPublicSignatureStore
 
 public interface ISignedPdfBuilder
 {
-    byte[] Build(byte[] original, string signerName, string typedSignature, DateTimeOffset signedAt, string originalHash);
+    byte[] Build(byte[] original, string signerName, string typedSignature, DateTimeOffset signedAt, string originalHash, bool admin = false);
 }

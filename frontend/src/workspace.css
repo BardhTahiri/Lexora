@@ -314,6 +314,10 @@
 .work-version-list > li > strong { display: block; margin-top: 5px; }
 .work-version-list .work-row-buttons { margin-top: 8px; justify-content: flex-start; }
 .work-signature-panel { margin-top: 16px; }
+.work-admin-signature { margin-block: 12px; padding: 12px; border: 1px solid var(--work-line); border-radius: 7px; overflow-wrap: anywhere; }
+.work-admin-signature .work-form > :is(a,button) { justify-self: start; }
+.work-shell .work-admin-signature label.work-admin-consent { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.work-admin-consent input[type=checkbox] { flex: 0 0 18px; width: 18px; height: 18px; min-height: 0; }
 .work-signature-panel .matter-notes { margin-top: 12px; padding-top: 12px; }
 .work-matter-panel > :is(.matter-tasks,.matter-notes) { border: 0; margin: 0; padding: 0; }
 .work-shell :is(.matter-tasks,.matter-notes) h2 { font-size: var(--work-heading); font-weight: 620; }

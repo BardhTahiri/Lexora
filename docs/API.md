@@ -1,5 +1,17 @@
 # Lexora API
 
+## Administrator signing
+
+`/api/matters/{matterId}/documents/{documentId}/admin-signature` identifies one exact PDF version. All routes require an Admin session and an active matter, return `Cache-Control: no-store`, and reject a document from another matter with 404. POST also requires the session's CSRF token.
+
+| Method | Route | Input | Success |
+| --- | --- | --- | --- |
+| POST | Base route | `{ "typedSignature": "Avery Morgan", "consent": true }` | 201 `{ documentId, signerName, signedAt }` |
+| GET | Base route | None | 200 with the same signer and UTC timestamp |
+| GET | Base route + `/pdf` | None | 200 signed `application/pdf` attachment |
+
+The typed signature must match the authenticated Admin's display name, ignoring case. The server derives the signer and Admin user ID from the validated session, never from the request body. Missing consent or a mismatch returns 400. A version already signed by a client or Admin, or with an active client invitation, returns 409. Missing or archived records return 404. No session returns 401. A successful signature appends a certificate page, stores the signed PDF and both SHA-256 hashes in PostgreSQL, and leaves the source PDF unchanged. A database constraint requires each signed record to identify either a client invitation or an Admin user. Only one signed record can exist per version. In the workspace, open a matter's Signatures tab, choose a document version and open its Signature requests panel to sign or download the Admin-signed PDF.
+
 ## Public signature review
 
 `POST /api/public/signature/inspect` accepts `{ "token": "64 hexadecimal characters" }` without an Admin session or CSRF cookie. A valid token returns 200 with `signerName`, `documentName`, `version`, `expiresAt`, and nullable `signedAt`. Malformed, unknown, expired, revoked or archived links return the same 404. The endpoint disables caching and limits attempts by IP. The token belongs in the request body, not the URL path. The `/sign#TOKEN` page reads and immediately removes the fragment before calling this endpoint. Inspection does not mark the request Viewed or start signing.
