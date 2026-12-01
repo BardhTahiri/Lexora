@@ -16,7 +16,11 @@ Submission review and corrections (Dec 1): Admins accept submitted PDFs or creat
 
 Verification: all 42 .NET tests passed against isolated PostgreSQL, including concurrent review, correction upload and acceptance. The Release build, EF model check, frontend lint, type checking, production build and four unit tests passed. Playwright verified the correction loop and Admin signing. The review form was visually checked at 375, 768 and 1440 px. The full browser suite was outside this run.
 
-Remaining product areas are request email and follow-ups, and notifications with matter activity and pending actions. Release checks follow.
+Upload request email and follow-ups (Dec 1): optional recipient email on initial and correction requests, SMTP status in Requests, and one follow-up after three days while the upload is outstanding. Apply the UploadRequestEmail migration before enabling the worker. See ADR 0020.
+
+Verification: Release and frontend production builds passed, EF reported no model drift, and 43 .NET and four frontend unit tests passed. Playwright verified manual upload, signature email, and upload and correction emails through local Mailpit. The new upload mail test passed after separating field help from its accessible label. Live SMTP and the full browser suite were outside this run.
+
+Remaining product area is admin notifications with matter activity and pending actions. Release checks follow.
 
 Admin signing (Nov 30): authenticated Admins can sign an exact PDF version with explicit consent and a typed account name. The form lives in the version's Signature requests panel and shows the stored signer, signing date and signed PDF download after signing. PostgreSQL stores the Admin ID, signed PDF, hashes and UTC timestamp without changing the original. An active client invitation or any previous signature blocks the action. The API also checks that the document belongs to the active matter. API contracts and ADR 0017 document the routes and schema. Apply the AdminSigning migration through the initializer before use.
 

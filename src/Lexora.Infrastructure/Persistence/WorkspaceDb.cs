@@ -29,6 +29,10 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
             r.HasOne<UploadRequest>().WithOne().HasForeignKey<UploadRequest>(x => new { x.CorrectsRequestId, x.MatterId })
                 .HasPrincipalKey<UploadRequest>(x => new { x.Id, x.MatterId }).OnDelete(DeleteBehavior.Restrict);
             r.Property(x => x.CorrectionInstructions).HasMaxLength(1000);
+            r.Property(x => x.RecipientEmail).HasMaxLength(254);
+            r.HasIndex(x => x.NextEmailAt).HasFilter("\"NextEmailAt\" IS NOT NULL");
+            r.ToTable(t => t.HasCheckConstraint("CK_UploadRequest_EmailQueue",
+                "(\"NextEmailAt\" IS NULL) = (\"EncryptedEmailToken\" IS NULL) AND (\"NextEmailAt\" IS NULL OR \"RecipientEmail\" IS NOT NULL)"));
             r.ToTable(t => t.HasCheckConstraint("CK_UploadRequest_Review",
                 "(\"ReviewedAt\" IS NOT NULL OR NOT \"CorrectionRequested\") AND (\"ReviewedAt\" IS NULL OR \"DocumentId\" IS NOT NULL) AND (\"CorrectsRequestId\" IS NULL) = (\"CorrectionInstructions\" IS NULL)"));
             r.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);

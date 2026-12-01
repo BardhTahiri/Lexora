@@ -158,6 +158,61 @@ test('Admin signs an exact PDF version and can download it after reload', async 
   expect((await current.body()).equals(original)).toBe(true)
 })
 
+test('Mailpit delivers upload and correction links', async ({ page, browser }) => {
+  const inbox = process.env.LEXORA_MAILPIT_URL
+  test.skip(!inbox, 'Enable the local email worker and set LEXORA_MAILPIT_URL to run this test.')
+  await signIn(page)
+  await expect(page.getByRole('heading', { name: 'Practice overview' })).toBeVisible()
+  const dashboard = await (await page.request.get('/api/dashboard')).json()
+  await page.goto(`/workspace#matter/${dashboard.recentMatters[0].id}/requests`)
+  const label = 'Fictional emailed PDF ' + crypto.randomUUID().slice(0, 8)
+  const email = `upload-${crypto.randomUUID()}@example.test`
+  const correctionEmail = `correction-${crypto.randomUUID()}@example.test`
+  async function emailedLink(recipient: string) {
+    let id: string | undefined
+    await expect.poll(async () => {
+      const { messages } = await (await page.request.get(`${inbox}/api/v1/messages`)).json() as {
+        messages: { ID: string; To: { Address: string }[] }[]
+      }
+      id = messages.find(row => row.To.some(address => address.Address === recipient))?.ID
+      return !!id
+    }, { timeout: 15_000 }).toBe(true)
+    const { Text } = await (await page.request.get(`${inbox}/api/v1/message/${id}`)).json()
+    const link = /https?:\/\/[^\s]+\/upload#[0-9A-F]{64}/.exec(Text)?.[0]
+    if (!link) throw new Error('Mailpit message is missing the upload link.')
+    return link
+  }
+  await page.getByLabel('Document to request').fill(label)
+  await page.getByLabel('Recipient email (optional)', { exact: true }).fill(email)
+  await page.getByRole('button', { name: 'Create upload link' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Email queued')
+  await page.keyboard.press('Escape')
+  const client = await browser.newContext()
+  try {
+    const upload = await client.newPage()
+    const link = await emailedLink(email)
+    expect(new URL(link).origin).toBe(new URL(page.url()).origin)
+    await upload.goto(link)
+    await upload.getByLabel('Client PDF').setInputFiles(fileURLToPath(new URL('./fixtures/brief.pdf', import.meta.url)))
+    await upload.getByRole('button', { name: 'Send PDF' }).click()
+    await expect(upload.getByRole('status')).toContainText('PDF received')
+    await page.reload()
+    const row = page.getByRole('listitem').filter({ hasText: label })
+    await expect(row).toContainText('Email accepted by mail server')
+    await row.getByRole('button', { name: 'Record review' }).click()
+    await page.getByLabel('Review decision').selectOption('correct')
+    await page.getByLabel('Correction instructions').fill('Please attach the complete PDF.')
+    await page.getByLabel('Correction recipient email (optional)', { exact: true }).fill(correctionEmail)
+    await page.getByRole('button', { name: 'Create correction link' }).click()
+    await expect(page.getByRole('dialog')).toContainText('Email queued')
+    const correction = await client.newPage()
+    await correction.goto(await emailedLink(correctionEmail))
+    await expect(correction.getByText('Please attach the complete PDF.')).toBeVisible()
+  } finally {
+    await client.close()
+  }
+})
+
 test('Mailpit delivers a working signature review invitation', async ({ page, playwright }) => {
   const inbox = process.env.LEXORA_MAILPIT_URL
   test.skip(!inbox, 'Enable the local email worker and set LEXORA_MAILPIT_URL to run this test.')

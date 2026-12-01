@@ -52,6 +52,8 @@ public class ResponseConvention : IApplicationModelConvention
                 _ => null
             };
             if (success is not null) action.Filters.Add(success);
+            if (key == "UploadRequests.Create")
+                action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 409));
             if (key == "UploadRequests.Review")
             {
                 action.Filters.Add(new ProducesResponseTypeAttribute(204));

@@ -2,6 +2,8 @@ export interface Admin { displayName: string; email: string }
 export interface UploadRequest {
   id: string; label: string; expiresAt: string; status: string; documentId: string | null
   reviewedAt: string | null; correctsRequestId: string | null; correctionInstructions: string | null
+  recipientEmail: string | null; emailSentAt: string | null; reminderSentAt: string | null
+  emailFailedAt: string | null; emailPending: boolean
 }
 export interface AdminSignature { documentId: string; signerName: string; signedAt: string }
 export interface SignaturePreview { signerName: string; documentName: string; version: number; expiresAt: string; signedAt: string | null }
@@ -47,13 +49,13 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 
 export const api = {
   uploadRequests: (matterId: string, page: number, signal: AbortSignal) =>
-    request<{ items: UploadRequest[]; hasNext: boolean }>(`matters/${matterId}/upload-requests?page=${page}`, { signal }),
-  createUploadRequest: (matterId: string, label: string) =>
-    write<{ token: string }>(`matters/${matterId}/upload-requests`, { label }),
+    request<{ items: UploadRequest[]; hasNext: boolean; emailEnabled: boolean }>(`matters/${matterId}/upload-requests?page=${page}`, { signal }),
+  createUploadRequest: (matterId: string, label: string, email?: string) =>
+    write<{ token: string }>(`matters/${matterId}/upload-requests`, { label, email }),
   revokeUploadRequest: (matterId: string, id: string) =>
     write<void>(`matters/${matterId}/upload-requests/${id}/revoke`),
-  reviewUploadRequest: (matterId: string, id: string, decision: 'accept' | 'correct', instructions?: string) =>
-    write<{ token: string } | undefined>(`matters/${matterId}/upload-requests/${id}/review`, { decision, instructions }),
+  reviewUploadRequest: (matterId: string, id: string, decision: 'accept' | 'correct', instructions?: string, email?: string) =>
+    write<{ token: string } | undefined>(`matters/${matterId}/upload-requests/${id}/review`, { decision, instructions, email }),
   inspectUpload: (token: string, signal: AbortSignal) =>
     request<{ label: string; correctionInstructions: string | null }>('public/upload/inspect', {
       method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }), signal,

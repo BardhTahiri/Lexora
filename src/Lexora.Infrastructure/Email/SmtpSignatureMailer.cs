@@ -6,6 +6,7 @@ namespace Lexora.Infrastructure.Email;
 public interface ISignatureMailer
 {
     Task SendAsync(string recipient, string body, CancellationToken ct);
+    Task SendUploadAsync(string recipient, string body, CancellationToken ct) => SendAsync(recipient, body, ct);
 }
 
 public class SmtpSignatureMailer : ISignatureMailer
@@ -14,11 +15,17 @@ public class SmtpSignatureMailer : ISignatureMailer
 
     public SmtpSignatureMailer(SignatureEmailSettings settings) => this.settings = settings;
 
-    public async Task SendAsync(string recipient, string body, CancellationToken ct)
+    public Task SendAsync(string recipient, string body, CancellationToken ct) =>
+        SendAsync(recipient, "Lexora document review invitation", body, ct);
+
+    public Task SendUploadAsync(string recipient, string body, CancellationToken ct) =>
+        SendAsync(recipient, "Lexora PDF upload request", body, ct);
+
+    private async Task SendAsync(string recipient, string subject, string body, CancellationToken ct)
     {
         using var message = new MailMessage(settings.From, new MailAddress(recipient))
         {
-            Subject = "Lexora document review invitation",
+            Subject = subject,
             Body = body
         };
         using var smtp = new SmtpClient(settings.Host, settings.Port) { EnableSsl = settings.StartTls };

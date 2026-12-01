@@ -1,15 +1,17 @@
 using Lexora.Application.Interfaces;
 using Lexora.Domain.Matters;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace Lexora.Infrastructure.Persistence;
 
-public class UploadRequestStore(WorkspaceDb db) : IUploadRequestStore
+public class UploadRequestStore(WorkspaceDb db, IDataProtectionProvider protection) : IUploadRequestStore
 {
-    public async Task<bool> CreateAsync(UploadRequest request, CancellationToken ct)
+    public async Task<bool> CreateAsync(UploadRequest request, string token, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (!await LockMatterAsync(request.MatterId, ct)) return false;
+        QueueEmail(request, token);
         db.UploadRequests.Add(request);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -29,7 +31,12 @@ public class UploadRequestStore(WorkspaceDb db) : IUploadRequestStore
         if (!await LockMatterAsync(matterId, ct)) return false;
         var row = await db.UploadRequests.SingleOrDefaultAsync(r => r.MatterId == matterId && r.Id == id, ct);
         if (row is null) return false;
-        if (row.DocumentId is null) row.RevokedAt ??= now;
+        if (row.DocumentId is null)
+        {
+            row.RevokedAt ??= now;
+            row.EncryptedEmailToken = null;
+            row.NextEmailAt = null;
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;
@@ -40,7 +47,7 @@ public class UploadRequestStore(WorkspaceDb db) : IUploadRequestStore
             r.ExpiresAt > now && r.RevokedAt == null && r.DocumentId == null &&
             db.Matters.Any(m => m.Id == r.MatterId && m.ArchivedAt == null), ct);
 
-    public async Task<int> ReviewAsync(Guid matterId, Guid id, DateTimeOffset now, UploadRequest? correction, CancellationToken ct)
+    public async Task<int> ReviewAsync(Guid matterId, Guid id, DateTimeOffset now, UploadRequest? correction, string? token, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (!await LockMatterAsync(matterId, ct)) return 404;
@@ -52,6 +59,7 @@ public class UploadRequestStore(WorkspaceDb db) : IUploadRequestStore
         if (correction != null)
         {
             correction.Label = request.Label;
+            QueueEmail(correction, token!);
             db.UploadRequests.Add(correction);
         }
         await db.SaveChangesAsync(ct);
@@ -73,9 +81,18 @@ public class UploadRequestStore(WorkspaceDb db) : IUploadRequestStore
         document.CreatedAt = now;
         db.Documents.Add(document);
         request.DocumentId = document.Id;
+        request.EncryptedEmailToken = null;
+        request.NextEmailAt = null;
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;
+    }
+
+    private void QueueEmail(UploadRequest request, string token)
+    {
+        if (request.RecipientEmail is null) return;
+        request.EncryptedEmailToken = protection.CreateProtector("Lexora.UploadRequestEmail.v1").Protect(token);
+        request.NextEmailAt = request.CreatedAt;
     }
 
     private async Task<bool> LockMatterAsync(Guid matterId, CancellationToken ct)

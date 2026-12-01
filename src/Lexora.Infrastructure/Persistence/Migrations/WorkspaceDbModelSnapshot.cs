@@ -412,6 +412,18 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("DocumentId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("EmailAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("EmailFailedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("EmailSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EncryptedEmailToken")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -422,6 +434,16 @@ namespace Lexora.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("MatterId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("NextEmailAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RecipientEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTimeOffset?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset?>("ReviewedAt")
                         .HasColumnType("timestamp with time zone");
@@ -436,6 +458,9 @@ namespace Lexora.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("NextEmailAt")
+                        .HasFilter("\"NextEmailAt\" IS NOT NULL");
+
                     b.HasIndex("TokenHash")
                         .IsUnique();
 
@@ -449,6 +474,8 @@ namespace Lexora.Infrastructure.Persistence.Migrations
 
                     b.ToTable("UploadRequests", t =>
                         {
+                            t.HasCheckConstraint("CK_UploadRequest_EmailQueue", "(\"NextEmailAt\" IS NULL) = (\"EncryptedEmailToken\" IS NULL) AND (\"NextEmailAt\" IS NULL OR \"RecipientEmail\" IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_UploadRequest_Expiry", "\"ExpiresAt\" > \"CreatedAt\"");
 
                             t.HasCheckConstraint("CK_UploadRequest_Review", "(\"ReviewedAt\" IS NOT NULL OR NOT \"CorrectionRequested\") AND (\"ReviewedAt\" IS NULL OR \"DocumentId\" IS NOT NULL) AND (\"CorrectsRequestId\" IS NULL) = (\"CorrectionInstructions\" IS NULL)");
