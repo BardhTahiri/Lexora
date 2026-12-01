@@ -9,10 +9,13 @@ Admin routes live at `/api/matters/{matterId}/upload-requests`. Writes require a
 | GET | Admin base | Optional `page`, starting at 1 | 200 with `items` and `hasNext`. Each item has `id`, `label`, `expiresAt`, `status`, and nullable `documentId`. |
 | POST | Admin base | JSON `{ label }` | 201 with `{ token }`, available only in this response. |
 | POST | Admin base + `/{id}/revoke` | None | 204. Existing submissions are retained. |
+| POST | Admin base + `/{id}/review` | `{ decision: "accept" }` or `{ decision: "correct", instructions }` | 204 for acceptance, or 201 with a fresh `{ token }` for a correction. |
 | POST | `/api/public/upload/inspect` | JSON `{ token }` | 200 with the requested document label. |
 | POST | `/api/public/upload` | Multipart `token` and `file` | 204 after the PDF is stored and the link is redeemed. |
 
 The workspace gives the Admin an `/upload#TOKEN` link to share privately. The public page removes the fragment before making requests. Public endpoints require no cookies and are rate limited. Invalid, expired, revoked, redeemed and archived links return 404. Invalid PDFs return 400, and oversized requests can return 413. The same 5 MiB, 200-page and unencrypted PDF limits apply as for workspace uploads. An Admin can preview a submitted PDF in Requests or sign its version through the existing Signatures workflow.
+
+Each submitted request accepts one review decision and records the review time. A request that is already reviewed or has no submission returns 409. A missing request, wrong matter or archived matter returns 404. Correction instructions are required and limited to 1000 characters. The correction link expires after seven days and the public preview includes its `correctionInstructions`. Admin list items include nullable `reviewedAt`, `correctsRequestId` and `correctionInstructions`. The replacement is stored as a new linked submission, preserving the original PDF and review outcome.
 
 ## Administrator signing
 

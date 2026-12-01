@@ -30,6 +30,7 @@ public class ResponseConvention : IApplicationModelConvention
                 "SignatureRequests.List" => new ProducesResponseTypeAttribute(typeof(List<SignatureRequestDetails>), 200),
                 "UploadRequests.List" => new ProducesResponseTypeAttribute(typeof(UploadRequestPage), 200),
                 "UploadRequests.Create" => new ProducesResponseTypeAttribute(typeof(CreatedUploadRequest), 201),
+                "UploadRequests.Review" => new ProducesResponseTypeAttribute(typeof(CreatedUploadRequest), 201),
                 "UploadRequests.Revoke" or "PublicUpload.Submit" => new ProducesResponseTypeAttribute(204),
                 "PublicUpload.Inspect" => new ProducesResponseTypeAttribute(typeof(UploadRequestPreview), 200),
                 "PublicSignature.Inspect" => new ProducesResponseTypeAttribute(typeof(SignaturePreview), 200),
@@ -51,6 +52,12 @@ public class ResponseConvention : IApplicationModelConvention
                 _ => null
             };
             if (success is not null) action.Filters.Add(success);
+            if (key == "UploadRequests.Review")
+            {
+                action.Filters.Add(new ProducesResponseTypeAttribute(204));
+                action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 409));
+                action.Filters.Add(new ProducesResponseTypeAttribute(413));
+            }
             if (key == "Auth.Csrf") continue;
             if (controller.ControllerName is "PublicSignature" or "PublicUpload")
             {

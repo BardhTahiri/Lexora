@@ -302,6 +302,7 @@
 .public-signature.work-client-upload { grid-template-columns: minmax(0, 1fr); }
 .work-client-upload .work-upload-form { width: 100%; margin-top: 16px; }
 .work-request-list { margin-top: 16px; }
+.work-correction-instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
 .work-drop-copy { flex: 1 1 190px; min-width: 0; }
 .work-drop-copy p { color: var(--work-muted); font-size: .75rem; margin-top: 3px; }
 .work-file-picker { position: relative; cursor: pointer; }

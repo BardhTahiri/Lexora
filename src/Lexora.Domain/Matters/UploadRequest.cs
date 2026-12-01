@@ -10,4 +10,8 @@ public class UploadRequest
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
     public Guid? DocumentId { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
+    public bool CorrectionRequested { get; set; }
+    public Guid? CorrectsRequestId { get; set; }
+    public string? CorrectionInstructions { get; set; }
 }

@@ -157,7 +157,7 @@ public static class WorkspaceHosting
             GRANT SELECT, INSERT ON "MatterNotes" TO lexora_app;
             GRANT SELECT, INSERT ON "Documents" TO lexora_app;
             GRANT SELECT, INSERT ON "UploadRequests" TO lexora_app;
-            GRANT UPDATE ("RevokedAt", "DocumentId") ON "UploadRequests" TO lexora_app;
+            GRANT UPDATE ("RevokedAt", "DocumentId", "ReviewedAt", "CorrectionRequested") ON "UploadRequests" TO lexora_app;
             GRANT SELECT, INSERT ON "SignatureRequests" TO lexora_app;
             GRANT SELECT, INSERT, DELETE ON "EmailOutbox" TO lexora_app;
             GRANT UPDATE ("Attempts", "NextAttemptAt") ON "EmailOutbox" TO lexora_app;

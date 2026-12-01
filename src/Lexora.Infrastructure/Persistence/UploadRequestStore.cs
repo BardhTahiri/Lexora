@@ -40,6 +40,25 @@ public class UploadRequestStore(WorkspaceDb db) : IUploadRequestStore
             r.ExpiresAt > now && r.RevokedAt == null && r.DocumentId == null &&
             db.Matters.Any(m => m.Id == r.MatterId && m.ArchivedAt == null), ct);
 
+    public async Task<int> ReviewAsync(Guid matterId, Guid id, DateTimeOffset now, UploadRequest? correction, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (!await LockMatterAsync(matterId, ct)) return 404;
+        var request = await db.UploadRequests.SingleOrDefaultAsync(r => r.MatterId == matterId && r.Id == id, ct);
+        if (request is null) return 404;
+        if (request.DocumentId is null || request.ReviewedAt != null) return 409;
+        request.ReviewedAt = now;
+        request.CorrectionRequested = correction != null;
+        if (correction != null)
+        {
+            correction.Label = request.Label;
+            db.UploadRequests.Add(correction);
+        }
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return correction is null ? 204 : 201;
+    }
+
     public async Task<bool> SubmitAsync(string hash, MatterDocument document, TimeProvider clock, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
