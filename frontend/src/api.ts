@@ -1,5 +1,8 @@
 export interface Admin { displayName: string; email: string }
-export interface UploadRequest { id: string; label: string; expiresAt: string; status: string; documentId: string | null }
+export interface UploadRequest {
+  id: string; label: string; expiresAt: string; status: string; documentId: string | null
+  reviewedAt: string | null; correctsRequestId: string | null; correctionInstructions: string | null
+}
 export interface AdminSignature { documentId: string; signerName: string; signedAt: string }
 export interface SignaturePreview { signerName: string; documentName: string; version: number; expiresAt: string; signedAt: string | null }
 export interface SignatureRequest { id: string; documentId: string; signerName: string; email: string; expiresAt: string; sentAt: string | null; viewedAt: string | null; startedAt: string | null; signedAt: string | null; status: 'Prepared' | 'Sent' | 'Viewed' | 'Started' | 'Signed' | 'Delivery failed' | 'Expired' | 'Revoked' }
@@ -49,8 +52,10 @@ export const api = {
     write<{ token: string }>(`matters/${matterId}/upload-requests`, { label }),
   revokeUploadRequest: (matterId: string, id: string) =>
     write<void>(`matters/${matterId}/upload-requests/${id}/revoke`),
+  reviewUploadRequest: (matterId: string, id: string, decision: 'accept' | 'correct', instructions?: string) =>
+    write<{ token: string } | undefined>(`matters/${matterId}/upload-requests/${id}/review`, { decision, instructions }),
   inspectUpload: (token: string, signal: AbortSignal) =>
-    request<{ label: string }>('public/upload/inspect', {
+    request<{ label: string; correctionInstructions: string | null }>('public/upload/inspect', {
       method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }), signal,
     }),
   submitUpload: (token: string, file: File) => {

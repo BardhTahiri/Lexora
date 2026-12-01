@@ -26,6 +26,11 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
         base.OnModelCreating(model);
         model.Entity<UploadRequest>(r =>
         {
+            r.HasOne<UploadRequest>().WithOne().HasForeignKey<UploadRequest>(x => new { x.CorrectsRequestId, x.MatterId })
+                .HasPrincipalKey<UploadRequest>(x => new { x.Id, x.MatterId }).OnDelete(DeleteBehavior.Restrict);
+            r.Property(x => x.CorrectionInstructions).HasMaxLength(1000);
+            r.ToTable(t => t.HasCheckConstraint("CK_UploadRequest_Review",
+                "(\"ReviewedAt\" IS NOT NULL OR NOT \"CorrectionRequested\") AND (\"ReviewedAt\" IS NULL OR \"DocumentId\" IS NOT NULL) AND (\"CorrectsRequestId\" IS NULL) = (\"CorrectionInstructions\" IS NULL)"));
             r.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);
             r.HasOne<MatterDocument>().WithOne().HasForeignKey<UploadRequest>(x => new { x.DocumentId, x.MatterId })
                 .HasPrincipalKey<MatterDocument>(d => new { d.Id, d.MatterId }).OnDelete(DeleteBehavior.Restrict);

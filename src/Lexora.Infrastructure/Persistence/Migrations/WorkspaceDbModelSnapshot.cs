@@ -396,6 +396,16 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CorrectionInstructions")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("CorrectionRequested")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("CorrectsRequestId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -413,6 +423,9 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("MatterId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -426,6 +439,9 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                     b.HasIndex("TokenHash")
                         .IsUnique();
 
+                    b.HasIndex("CorrectsRequestId", "MatterId")
+                        .IsUnique();
+
                     b.HasIndex("DocumentId", "MatterId")
                         .IsUnique();
 
@@ -434,6 +450,8 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                     b.ToTable("UploadRequests", t =>
                         {
                             t.HasCheckConstraint("CK_UploadRequest_Expiry", "\"ExpiresAt\" > \"CreatedAt\"");
+
+                            t.HasCheckConstraint("CK_UploadRequest_Review", "(\"ReviewedAt\" IS NOT NULL OR NOT \"CorrectionRequested\") AND (\"ReviewedAt\" IS NULL OR \"DocumentId\" IS NOT NULL) AND (\"CorrectsRequestId\" IS NULL) = (\"CorrectionInstructions\" IS NULL)");
                         });
                 });
 
@@ -735,6 +753,12 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         .HasForeignKey("MatterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Lexora.Domain.Matters.UploadRequest", null)
+                        .WithOne()
+                        .HasForeignKey("Lexora.Domain.Matters.UploadRequest", "CorrectsRequestId", "MatterId")
+                        .HasPrincipalKey("Lexora.Domain.Matters.UploadRequest", "Id", "MatterId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Lexora.Domain.Matters.MatterDocument", null)
                         .WithOne()

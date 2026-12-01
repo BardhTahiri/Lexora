@@ -12,7 +12,11 @@ Client PDF uploads (Dec 1): the matter Requests tab issues and revokes seven-day
 
 Verification: the Release build had zero warnings, all 42 .NET tests passed with isolated PostgreSQL 17, and EF reported no model drift. Frontend lint, type checking, production build and four Vitest tests passed. The client upload, Admin signing, and workspace accessibility Playwright checks passed. The upload replay assertion passed after changing it to reopen the link in a fresh tab. The public upload page was inspected at 375, 768 and 1440 px. The full browser suite and live deployment were outside this run.
 
-Remaining product areas are review decisions and corrections, request email and follow-ups, and notifications with matter activity and pending actions. Release checks follow.
+Submission review and corrections (Dec 1): Admins accept submitted PDFs or create a linked correction with instructions. The replacement uses a new seven-day link and preserves the original PDF. Apply the UploadRequestReview migration. See ADR 0019.
+
+Verification: all 42 .NET tests passed against isolated PostgreSQL, including concurrent review, correction upload and acceptance. The Release build, EF model check, frontend lint, type checking, production build and four unit tests passed. Playwright verified the correction loop and Admin signing. The review form was visually checked at 375, 768 and 1440 px. The full browser suite was outside this run.
+
+Remaining product areas are request email and follow-ups, and notifications with matter activity and pending actions. Release checks follow.
 
 Admin signing (Nov 30): authenticated Admins can sign an exact PDF version with explicit consent and a typed account name. The form lives in the version's Signature requests panel and shows the stored signer, signing date and signed PDF download after signing. PostgreSQL stores the Admin ID, signed PDF, hashes and UTC timestamp without changing the original. An active client invitation or any previous signature blocks the action. The API also checks that the document belongs to the active matter. API contracts and ADR 0017 document the routes and schema. Apply the AdminSigning migration through the initializer before use.
 

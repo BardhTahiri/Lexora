@@ -66,6 +66,32 @@ public class UploadRequestTests(WorkspaceFixture fixture) : IClassFixture<Worksp
         Assert.Equal(bytes, await admin.GetByteArrayAsync(documentPath));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(documentPath)).StatusCode);
 
+        var reviewPath = $"{path}/{row.Id}/review";
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(reviewPath, new { decision = "accept" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Write(reviewPath, new { decision = "correct", instructions = " " })).StatusCode);
+        var decisions = await Task.WhenAll(
+            Write(reviewPath, new { decision = "correct", instructions = "Include the final page." }),
+            Write(reviewPath, new { decision = "correct", instructions = "Include the final page." }));
+        var corrected = Assert.Single(decisions, response => response.StatusCode == HttpStatusCode.Created);
+        Assert.Single(decisions, response => response.StatusCode == HttpStatusCode.Conflict);
+        var correctionToken = (await corrected.Content.ReadFromJsonAsync<CreatedUploadRequest>())!.Token;
+        var correctionPreview = await client.PostAsJsonAsync(upload + "/inspect", new { token = correctionToken });
+        Assert.Equal("Include the final page.", (await correctionPreview.Content.ReadFromJsonAsync<UploadRequestPreview>())!.CorrectionInstructions);
+        var history = (await admin.GetFromJsonAsync<UploadRequestPage>(path))!.Items;
+        Assert.Equal("Correction requested", Assert.Single(history, item => item.Id == row.Id).Status);
+        var replacement = Assert.Single(history, item => item.CorrectsRequestId == row.Id);
+        var replacementReview = $"{path}/{replacement.Id}/review";
+        Assert.Equal(HttpStatusCode.Conflict, (await Write(replacementReview, new { decision = "accept" })).StatusCode);
+        using var replacementFile = new MultipartFormDataContent
+            { { new StringContent(correctionToken), "token" }, { new ByteArrayContent(DocumentTests.Pdf(2)), "file", "replacement.pdf" } };
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync(upload, replacementFile)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Write(replacementReview, new { decision = "accept" })).StatusCode);
+        history = (await admin.GetFromJsonAsync<UploadRequestPage>(path))!.Items;
+        var accepted = Assert.Single(history, item => item.Status == "Accepted");
+        Assert.NotNull(accepted.ReviewedAt);
+        Assert.NotEqual(row.DocumentId, accepted.DocumentId);
+        Assert.Equal(bytes, await admin.GetByteArrayAsync(documentPath));
+
         var revokedToken = await Create();
         var requests = (await admin.GetFromJsonAsync<UploadRequestPage>(path))!.Items;
         var pending = Assert.Single(requests, r => r.Status == "Awaiting upload");

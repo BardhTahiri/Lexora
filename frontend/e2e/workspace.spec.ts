@@ -69,6 +69,36 @@ test('external client submits one PDF to the requested matter', async ({ page, b
     const response = await page.request.get(endpoint!)
     expect((await response.body()).equals(readFileSync(fixture))).toBe(true)
     expect((await client.request.get(new URL(endpoint!, url).href)).status()).toBe(401)
+
+    await request.getByRole('button', { name: 'Record review' }).click()
+    const review = page.getByRole('dialog', { name: 'Review submission' })
+    await review.getByLabel('Review decision').selectOption('correct')
+    await expect(review.getByRole('button', { name: 'Create correction link' })).toBeDisabled()
+    const instructions = 'Please include the final page for ' + label + '.'
+    await review.getByLabel('Correction instructions').fill(instructions)
+    for (const size of sizes) {
+      await page.setViewportSize(size)
+      expect(await review.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      await review.screenshot({ path: testInfo.outputPath(`review-${size.width}.png`) })
+    }
+    await review.getByRole('button', { name: 'Create correction link' }).click()
+    await expect(link).toBeVisible()
+    const correctionUrl = await link.inputValue()
+    expect(correctionUrl).not.toBe(url)
+    await page.keyboard.press('Escape')
+    const correction = await client.newPage()
+    await correction.goto(correctionUrl)
+    await expect(correction.getByText(instructions)).toBeVisible()
+    await correction.getByLabel('Client PDF').setInputFiles(fixture)
+    await correction.getByRole('button', { name: 'Send PDF' }).click()
+    await expect(correction.getByRole('status')).toContainText('PDF received')
+    await page.reload()
+    const replacement = page.getByRole('listitem').filter({ hasText: instructions })
+    await replacement.getByRole('button', { name: 'Record review' }).click()
+    await review.getByRole('button', { name: 'Accept submission' }).click()
+    await expect(replacement).toContainText('Accepted')
+    await expect(request.filter({ hasText: 'Correction requested' })).toHaveCount(1)
+    expect((await (await page.request.get(endpoint!)).body()).equals(readFileSync(fixture))).toBe(true)
   } finally {
     await client.close()
   }

@@ -12,6 +12,15 @@ public class UploadRequestDetails
     public DateTimeOffset ExpiresAt { get; set; }
     public string Status { get; set; } = "";
     public Guid? DocumentId { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
+    public Guid? CorrectsRequestId { get; set; }
+    public string? CorrectionInstructions { get; set; }
+}
+
+public class UploadReviewInput
+{
+    public string? Decision { get; set; }
+    public string? Instructions { get; set; }
 }
 
 public class CreatedUploadRequest
@@ -28,4 +37,5 @@ public class UploadRequestPage
 public class UploadRequestPreview
 {
     public string Label { get; set; } = "";
+    public string? CorrectionInstructions { get; set; }
 }

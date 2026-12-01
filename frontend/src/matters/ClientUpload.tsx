@@ -25,6 +25,9 @@ export function ClientUpload() {
       : preview.isPending ? <p role="status">Checking your upload link…</p>
       : <>
         <h2>{preview.data.label}</h2>
+        {preview.data.correctionInstructions && <p className="work-correction-instructions">
+          <strong>Requested correction</strong><br />{preview.data.correctionInstructions}
+        </p>}
         <p>Choose one PDF to send to the firm.</p>
         <PdfUpload label="Client PDF" action="Send PDF" pending={submit.isPending} onUpload={submit.mutate} />
         {submit.isError && <p role="alert">{submit.error instanceof ApiError && [400, 413].includes(submit.error.status)
