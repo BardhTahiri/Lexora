@@ -14,6 +14,7 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<SignatureRequest> SignatureRequests => Set<SignatureRequest>();
     public DbSet<UploadRequest> UploadRequests => Set<UploadRequest>();
+    public DbSet<AdminNotification> AdminNotifications => Set<AdminNotification>();
     public DbSet<SignedRecord> SignedRecords => Set<SignedRecord>();
     public DbSet<EmailOutbox> EmailOutbox => Set<EmailOutbox>();
     public DbSet<MatterDocument> Documents => Set<MatterDocument>();
@@ -24,6 +25,15 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<AdminNotification>(n =>
+        {
+            n.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);
+            n.Property(x => x.Kind).HasMaxLength(32);
+            n.HasIndex(x => new { x.Kind, x.SourceId }).IsUnique();
+            n.HasIndex(x => new { x.CreatedAt, x.Id });
+            n.HasIndex(x => x.ReadAt).HasFilter("\"ReadAt\" IS NULL");
+            n.ToTable(t => t.HasCheckConstraint("CK_AdminNotification_Kind", "\"Kind\" IN ('client-uploaded', 'client-signed')"));
+        });
         model.Entity<UploadRequest>(r =>
         {
             r.HasOne<UploadRequest>().WithOne().HasForeignKey<UploadRequest>(x => new { x.CorrectsRequestId, x.MatterId })

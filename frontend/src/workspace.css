@@ -75,6 +75,12 @@
 .work-shell .icon-button:hover { background: var(--work-hover); color: var(--work-accent); }
 .work-shell :is(button,a) svg, .work-shell summary svg { flex-shrink: 0; }
 .work-shell button:disabled { cursor: default; opacity: .6; }
+.work-inbox-toggle { position: relative; margin-left: auto; }
+.work-inbox-toggle span { position: absolute; top: 0; right: 0; padding: 0 4px; min-width: 17px; border-radius: 10px; background: var(--work-accent); color: var(--work-accent-ink); font-size: .65rem; }
+.work-inbox-list { list-style: none; padding: 0; margin: 0; }
+.work-inbox-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--work-line); }
+.work-inbox-list li > div { min-width: 0; }
+.work-inbox-list a { text-decoration: underline; text-underline-offset: 3px; }
 .work-shell [role=alert] { color: var(--work-danger); }
 .work-muted { color: var(--work-muted); }
 .work-shell .work-sidebar {

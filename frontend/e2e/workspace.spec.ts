@@ -64,6 +64,26 @@ test('external client submits one PDF to the requested matter', async ({ page, b
     await expect(reopened.getByRole('alert')).toContainText('This link is unavailable')
     await page.reload()
     await expect(request).toContainText('Submitted')
+    await page.getByRole('button', { name: /^Notifications, \d+ unread$/ }).click()
+    const inbox = page.getByRole('dialog', { name: 'Notifications' })
+    const notice = inbox.getByRole('listitem').filter({ has: page.getByRole('link', {
+      name: 'Client PDF received',
+    }).and(page.locator(`[href="#matter/${matterId}/requests"]`)) }).first()
+    await expect(notice.getByRole('link', { name: 'Client PDF received' })).toBeVisible()
+    for (const size of sizes) {
+      await page.setViewportSize(size)
+      expect(await inbox.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      await inbox.screenshot({ path: testInfo.outputPath(`notifications-${size.width}.png`) })
+    }
+    await notice.getByRole('button', { name: 'Mark as read' }).click()
+    await expect(notice.getByText('Read', { exact: true })).toBeVisible()
+    await notice.getByRole('link', { name: 'Client PDF received' }).click()
+    await expect(inbox).toBeHidden()
+    await expect(request).toContainText('Submitted')
+    await page.getByRole('link', { name: 'Activity', exact: true }).click()
+    const history = page.getByRole('region', { name: 'Client activity' })
+    await expect(history.getByRole('link', { name: 'Client PDF received' }).first()).toBeVisible()
+    await history.getByRole('link', { name: 'Client PDF received' }).first().click()
     const endpoint = await request.getByRole('link', { name: 'Review PDF (opens new tab)' }).getAttribute('href')
     expect(endpoint).toMatch(new RegExp(`^/api/matters/${matterId}/documents/`))
     const response = await page.request.get(endpoint!)

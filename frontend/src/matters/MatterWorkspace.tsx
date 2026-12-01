@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowLeft, CalendarDays, CheckSquare, FileText, LayoutGrid, Pencil, PenLine, StickyNote } from 'lucide-react'
+import { Activity, Archive, ArrowLeft, CalendarDays, CheckSquare, FileText, LayoutGrid, Pencil, PenLine, StickyNote } from 'lucide-react'
 import { api, ApiError, type Matter } from '../api'
 import { Deadline, Dialog, ListFeedback, MatterStatus, Priority, RowActions, Toast } from '../components/WorkspaceUI'
 import { formatDate } from '../format'
@@ -9,6 +9,7 @@ import { MatterNotes } from './MatterNotes'
 import { MatterTasks } from './MatterTasks'
 import { OpenMatter } from './OpenMatter'
 import { MatterUploadRequests } from './MatterUploadRequests'
+import { NotificationList } from '../dashboard/Notifications'
 
 const sections = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
@@ -17,6 +18,7 @@ const sections = [
   { id: 'signatures', label: 'Signatures', icon: PenLine },
   { id: 'tasks', label: 'Tasks', icon: CheckSquare },
   { id: 'notes', label: 'Notes', icon: StickyNote },
+  { id: 'activity', label: 'Activity', icon: Activity },
 ]
 
 export function MatterWorkspace({ matterId, section, onExpired }: {
@@ -82,6 +84,10 @@ export function MatterWorkspace({ matterId, section, onExpired }: {
           {active === 'signatures' && <MatterDocuments matterId={matterId} signaturesOnly />}
           {active === 'tasks' && <MatterTasks matterId={matterId} />}
           {active === 'notes' && <MatterNotes matterId={matterId} />}
+          {active === 'activity' && <section className="work-feature" aria-labelledby="activity-title">
+            <header className="work-feature-head"><h2 id="activity-title">Client activity</h2></header>
+            <NotificationList matterId={matterId} />
+          </section>}
         </div>
         {editing && <OpenMatter matter={record} onCancel={() => setEditing(false)} onSaved={() => setMessage('Matter updated.')} onExpired={onExpired} />}
         {archiving && <Dialog title="Archive matter?" onClose={() => setArchiving(false)} locked={archive.isPending}>

@@ -47,6 +47,8 @@ public static class WorkspaceHosting
         builder.Services.AddScoped<IDocumentStore, DocumentStore>();
         builder.Services.AddScoped<IDocumentService, DocumentService>();
         builder.Services.AddScoped<IUploadRequestStore, UploadRequestStore>();
+        builder.Services.AddScoped<IAdminNotificationStore, AdminNotificationStore>();
+        builder.Services.AddScoped<AdminNotificationService>();
         var emailEnabled = config.GetValue<bool>("SignatureEmail:Enabled");
         builder.Services.AddScoped(s => new UploadRequestService(s.GetRequiredService<IUploadRequestStore>(),
             s.GetRequiredService<IPdfValidator>(), s.GetRequiredService<TimeProvider>(), emailEnabled));
@@ -166,6 +168,8 @@ public static class WorkspaceHosting
             GRANT SELECT, INSERT ON "MatterNotes" TO lexora_app;
             GRANT SELECT, INSERT ON "Documents" TO lexora_app;
             GRANT SELECT, INSERT ON "UploadRequests" TO lexora_app;
+            GRANT SELECT, INSERT ON "AdminNotifications" TO lexora_app;
+            GRANT UPDATE ("ReadAt") ON "AdminNotifications" TO lexora_app;
             GRANT UPDATE ("RevokedAt", "DocumentId", "ReviewedAt", "CorrectionRequested") ON "UploadRequests" TO lexora_app;
             GRANT UPDATE ("EncryptedEmailToken", "NextEmailAt", "EmailSentAt", "ReminderSentAt", "EmailFailedAt", "EmailAttempts") ON "UploadRequests" TO lexora_app;
             GRANT SELECT, INSERT ON "SignatureRequests" TO lexora_app;

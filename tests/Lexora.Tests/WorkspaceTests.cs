@@ -277,6 +277,9 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
                 new { token = activeToken, signerName = "Jordan Example", typedSignature = "Jordan Example", consent = true })));
             Assert.Single(completions, response => response.StatusCode == HttpStatusCode.NoContent);
             Assert.Single(completions, response => response.StatusCode == HttpStatusCode.Conflict);
+            var signingNotice = Assert.Single((await http.GetFromJsonAsync<AdminNotificationPage>(
+                $"/api/notifications?matterId={matterId}"))!.Items);
+            Assert.Equal("client-signed", signingNotice.Kind);
             Assert.Equal("Signed", Assert.Single((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, r => r.Id == sent.Id).Status);
             var signedPdf = await http.GetAsync(requestPath + "/" + sent.Id + "/signed-pdf");
             signedPdf.EnsureSuccessStatusCode();
@@ -320,6 +323,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
         {
             await db.EmailOutbox.Where(e => db.SignatureRequests.Any(r => r.Id == e.SignatureRequestId && r.MatterId == matterId)).ExecuteDeleteAsync();
             await db.SignedRecords.Where(r => r.MatterId == matterId).ExecuteDeleteAsync();
+            await db.AdminNotifications.Where(r => r.MatterId == matterId).ExecuteDeleteAsync();
             await db.SignatureRequests.Where(r => r.MatterId == matterId).ExecuteDeleteAsync();
             await db.Documents.Where(d => d.MatterId == matterId).ExecuteDeleteAsync();
             await db.Matters.Where(m => m.Id == matterId).ExecuteDeleteAsync();
