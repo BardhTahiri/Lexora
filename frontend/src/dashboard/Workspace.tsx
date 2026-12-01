@@ -4,6 +4,7 @@ import { CalendarDays, ChevronRight, FolderClosed, LayoutDashboard, LogOut, Menu
 import { api, ApiError, type Admin } from '../api'
 import { Brand } from '../components/Brand'
 import { Overview } from './Overview'
+import { NotificationBell } from './Notifications'
 import { Clients } from '../clients/Clients'
 import { MatterRegister } from '../matters/MatterRegister'
 import { MatterWorkspace } from '../matters/MatterWorkspace'
@@ -88,6 +89,7 @@ export function Workspace({ admin, onLogout }: { admin: Admin; onLogout: () => v
             : <span aria-current="page">{label}</span>}
         </nav>
         <a className="topbar-home" href="/">Lexora home</a>
+        <NotificationBell />
       </header>
       <main ref={main} id="main" tabIndex={-1} className="main work-main">
         {route === 'clients' ? <Clients onExpired={onLogout} />

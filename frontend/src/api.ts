@@ -1,4 +1,8 @@
 export interface Admin { displayName: string; email: string }
+export interface AdminNotification {
+  id: string; matterId: string; matterTitle: string; kind: 'client-uploaded' | 'client-signed'
+  createdAt: string; readAt: string | null
+}
 export interface UploadRequest {
   id: string; label: string; expiresAt: string; status: string; documentId: string | null
   reviewedAt: string | null; correctsRequestId: string | null; correctionInstructions: string | null
@@ -48,6 +52,10 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 }
 
 export const api = {
+  notifications: (page: number, signal: AbortSignal, matterId?: string) =>
+    request<{ items: AdminNotification[]; unreadCount: number; hasNext: boolean }>(
+      'notifications?' + new URLSearchParams({ page: String(page), ...(matterId ? { matterId } : {}) }), { signal }),
+  markNotificationRead: (id: string) => write<void>(`notifications/${id}/read`),
   uploadRequests: (matterId: string, page: number, signal: AbortSignal) =>
     request<{ items: UploadRequest[]; hasNext: boolean; emailEnabled: boolean }>(`matters/${matterId}/upload-requests?page=${page}`, { signal }),
   createUploadRequest: (matterId: string, label: string, email?: string) =>

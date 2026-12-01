@@ -81,6 +81,10 @@ public class UploadRequestStore(WorkspaceDb db, IDataProtectionProvider protecti
         document.CreatedAt = now;
         db.Documents.Add(document);
         request.DocumentId = document.Id;
+        db.AdminNotifications.Add(new AdminNotification
+        {
+            MatterId = request.MatterId, SourceId = request.Id, Kind = "client-uploaded", CreatedAt = now
+        });
         request.EncryptedEmailToken = null;
         request.NextEmailAt = null;
         await db.SaveChangesAsync(ct);

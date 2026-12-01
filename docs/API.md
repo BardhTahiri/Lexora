@@ -1,5 +1,11 @@
 # Lexora API
 
+## Admin notifications
+
+`GET /api/notifications?page=1` returns `{ items, unreadCount, hasNext }` for active matters. Each item has `id`, `matterId`, `matterTitle`, `kind`, `createdAt`, and nullable `readAt`. Kinds are `client-uploaded` and `client-signed`. Results are newest first, with up to 25 items per page. The count covers the whole filtered feed. The optional `matterId` query filters the feed for a matter's Activity tab.
+
+`POST /api/notifications/{id}/read` requires a CSRF token and returns 204. Repeated calls preserve the first read timestamp. Missing notifications and notifications on archived matters return 404. Both routes require the Admin session and use no-store responses. Read status is shared across the workspace and leaves the linked request or signature status intact.
+
 ## Client PDF upload requests
 
 Admin routes live at `/api/matters/{matterId}/upload-requests`. Writes require a CSRF token. All responses are marked no-store.

@@ -14,6 +14,7 @@ import { ClientUpload } from './matters/ClientUpload'
 function endSession() {
   client.removeQueries({ queryKey: ['documents'] })
   client.removeQueries({ queryKey: ['upload-requests'] })
+  client.removeQueries({ queryKey: ['notifications'] })
   client.removeQueries({ queryKey: ['notes'] })
   client.removeQueries({ queryKey: ['tasks'] })
   client.removeQueries({ queryKey: ['matters'] })
