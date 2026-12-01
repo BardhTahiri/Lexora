@@ -23,23 +23,31 @@ public class DocumentService : IDocumentService
 
     public async Task<ApiResponse> UploadAsync(Guid matterId, string name, Stream content, CancellationToken ct, Guid? previousId = null)
     {
+        var (document, error) = await ValidatePdfAsync(name, content, validator, clock.GetUtcNow(), ct);
+        if (error is not null) return error;
+        document!.MatterId = matterId;
+        if (!await store.AddAsync(document, ct, previousId)) return new ErrorResponse("Document or matter not found or archived.", 404);
+        return new SuccessfulResponse(new DocumentDetails { Id = document.Id, Version = document.Version, Name = document.Name, Size = document.Content.Length, CreatedAt = document.CreatedAt }, 201);
+    }
+
+    internal static async Task<(MatterDocument? Document, ErrorResponse? Error)> ValidatePdfAsync(
+        string name, Stream content, IPdfValidator validator, DateTimeOffset now, CancellationToken ct)
+    {
         name = name.Replace('\\', '/').Split('/').Last().Trim();
         if (name.Length < 5 || name.Length > 160 || name.Any(char.IsControl) || !name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
-            return new ErrorResponse("Choose a PDF with a filename of up to 160 characters.");
+            return (null, new ErrorResponse("Choose a PDF with a filename of up to 160 characters."));
         using var buffer = new MemoryStream();
         var chunk = new byte[81920];
         int count;
         while ((count = await content.ReadAsync(chunk, ct)) > 0)
         {
-            if (buffer.Length + count > MaxSize) return new ErrorResponse("PDF exceeds 5 MiB.", 413);
+            if (buffer.Length + count > MaxSize) return (null, new ErrorResponse("PDF exceeds 5 MiB.", 413));
             await buffer.WriteAsync(chunk.AsMemory(0, count), ct);
         }
         var bytes = buffer.ToArray();
-        if (!validator.IsValid(bytes)) return new ErrorResponse("Choose a valid, unencrypted PDF with 1–200 pages.");
-        var document = new MatterDocument { MatterId = matterId, Name = name, Content = bytes,
-            Sha256 = Convert.ToHexString(SHA256.HashData(bytes)), CreatedAt = clock.GetUtcNow() };
-        if (!await store.AddAsync(document, ct, previousId)) return new ErrorResponse("Document or matter not found or archived.", 404);
-        return new SuccessfulResponse(new DocumentDetails { Id = document.Id, Version = document.Version, Name = name, Size = bytes.Length, CreatedAt = document.CreatedAt }, 201);
+        if (!validator.IsValid(bytes)) return (null, new ErrorResponse("Choose a valid, unencrypted PDF with 1–200 pages."));
+        return (new MatterDocument { Name = name, Content = bytes,
+            Sha256 = Convert.ToHexString(SHA256.HashData(bytes)), CreatedAt = now }, null);
     }
 
     public async Task<ApiResponse> HistoryAsync(Guid matterId, Guid id, int page, CancellationToken ct)

@@ -1,5 +1,19 @@
 # Lexora API
 
+## Client PDF upload requests
+
+Admin routes live at `/api/matters/{matterId}/upload-requests`. Writes require a CSRF token. All responses are marked no-store.
+
+| Method | Route | Input | Success |
+| --- | --- | --- | --- |
+| GET | Admin base | Optional `page`, starting at 1 | 200 with `items` and `hasNext`. Each item has `id`, `label`, `expiresAt`, `status`, and nullable `documentId`. |
+| POST | Admin base | JSON `{ label }` | 201 with `{ token }`, available only in this response. |
+| POST | Admin base + `/{id}/revoke` | None | 204. Existing submissions are retained. |
+| POST | `/api/public/upload/inspect` | JSON `{ token }` | 200 with the requested document label. |
+| POST | `/api/public/upload` | Multipart `token` and `file` | 204 after the PDF is stored and the link is redeemed. |
+
+The workspace gives the Admin an `/upload#TOKEN` link to share privately. The public page removes the fragment before making requests. Public endpoints require no cookies and are rate limited. Invalid, expired, revoked, redeemed and archived links return 404. Invalid PDFs return 400, and oversized requests can return 413. The same 5 MiB, 200-page and unencrypted PDF limits apply as for workspace uploads. An Admin can preview a submitted PDF in Requests or sign its version through the existing Signatures workflow.
+
 ## Administrator signing
 
 `/api/matters/{matterId}/documents/{documentId}/admin-signature` identifies one exact PDF version. All routes require an Admin session and an active matter, return `Cache-Control: no-store`, and reject a document from another matter with 404. POST also requires the session's CSRF token.
