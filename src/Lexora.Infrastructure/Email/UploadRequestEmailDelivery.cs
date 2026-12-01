@@ -59,11 +59,11 @@ public class UploadRequestEmailDelivery(WorkspaceDb db, IDataProtectionProvider 
                 request.EmailAttempts = 0;
             }
             catch (Exception error) when (!ct.IsCancellationRequested && error is
-                (SmtpException or FormatException or CryptographicException or OperationCanceledException))
+                (SmtpException or HttpRequestException or IOException or FormatException or CryptographicException or OperationCanceledException))
             {
                 logger.LogWarning("Upload email attempt {Attempt} failed ({ErrorType}).", request.EmailAttempts, error.GetType().Name);
                 var retry = now.AddMinutes(request.EmailAttempts);
-                if (request.EmailAttempts >= 3 || retry >= request.ExpiresAt || error is CryptographicException or FormatException)
+                if (request.EmailAttempts >= 3 || retry >= request.ExpiresAt || error is CryptographicException or FormatException or EmailRejectedException)
                 {
                     request.EmailFailedAt = now;
                     request.NextEmailAt = null;

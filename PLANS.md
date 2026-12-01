@@ -8,6 +8,8 @@
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
 
+Sendcorex HTTPS transport uses the existing mail queues and a server-side API key. It disables open and click tracking and uses Sendcorex idempotency keys for retries. SMTP remains available for Mailpit. See the Render settings in the README.
+
 Client PDF uploads (Dec 1): the matter Requests tab issues and revokes seven-day upload links. Clients can submit one PDF without an account. The Admin can review the received file and use the existing signing workflow. Apply the ClientUploadRequests migration using the initializer from an updated build. See ADR 0018.
 
 Verification: the Release build had zero warnings, all 42 .NET tests passed with isolated PostgreSQL 17, and EF reported no model drift. Frontend lint, type checking, production build and four Vitest tests passed. The client upload, Admin signing, and workspace accessibility Playwright checks passed. The upload replay assertion passed after changing it to reopen the link in a fresh tab. The public upload page was inspected at 375, 768 and 1440 px. The full browser suite and live deployment were outside this run.
