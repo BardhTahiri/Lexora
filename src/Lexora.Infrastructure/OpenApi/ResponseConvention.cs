@@ -28,6 +28,10 @@ public class ResponseConvention : IApplicationModelConvention
                 "MatterNotes.List" => new ProducesResponseTypeAttribute(typeof(MatterNotePage), 200),
                 "Documents.List" => new ProducesResponseTypeAttribute(typeof(DocumentPage), 200),
                 "SignatureRequests.List" => new ProducesResponseTypeAttribute(typeof(List<SignatureRequestDetails>), 200),
+                "UploadRequests.List" => new ProducesResponseTypeAttribute(typeof(UploadRequestPage), 200),
+                "UploadRequests.Create" => new ProducesResponseTypeAttribute(typeof(CreatedUploadRequest), 201),
+                "UploadRequests.Revoke" or "PublicUpload.Submit" => new ProducesResponseTypeAttribute(204),
+                "PublicUpload.Inspect" => new ProducesResponseTypeAttribute(typeof(UploadRequestPreview), 200),
                 "PublicSignature.Inspect" => new ProducesResponseTypeAttribute(typeof(SignaturePreview), 200),
                 "PublicSignature.Start" or "PublicSignature.Complete" => new ProducesResponseTypeAttribute(204),
                 "SignatureRequests.Create" => new ProducesResponseTypeAttribute(typeof(SignatureRequestDetails), 201),
@@ -48,7 +52,7 @@ public class ResponseConvention : IApplicationModelConvention
             };
             if (success is not null) action.Filters.Add(success);
             if (key == "Auth.Csrf") continue;
-            if (controller.ControllerName == "PublicSignature")
+            if (controller.ControllerName is "PublicSignature" or "PublicUpload")
             {
                 action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ValidationProblemDetails), 400));
                 action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
@@ -57,7 +61,7 @@ public class ResponseConvention : IApplicationModelConvention
                 action.Filters.Add(new ProducesResponseTypeAttribute(429));
                 continue;
             }
-            if (controller.ControllerName is "SignatureRequests" or "AdminSignatures") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
+            if (controller.ControllerName is "SignatureRequests" or "AdminSignatures" or "UploadRequests") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
             if (key == "SignatureRequests.Create") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 409));
             if (key == "AdminSignatures.Sign") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 409));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 401));

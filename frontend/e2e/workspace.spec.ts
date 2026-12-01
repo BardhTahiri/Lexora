@@ -25,6 +25,54 @@ async function navigate(page: Page, name: string) {
 }
 
 const sizes = [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]
+test('external client submits one PDF to the requested matter', async ({ page, browser }, testInfo) => {
+  await signIn(page)
+  await expect(page.getByRole('heading', { name: 'Practice overview' })).toBeVisible()
+  const dashboard = await (await page.request.get('/api/dashboard')).json()
+  const matterId = dashboard.recentMatters[0].id
+  await page.goto(`/workspace#matter/${matterId}/requests`)
+  const label = 'Fictional lease ' + crypto.randomUUID().slice(0, 8)
+  await page.getByLabel('Document to request').fill(label)
+  await page.getByRole('button', { name: 'Create upload link' }).click()
+  const link = page.getByLabel('Private upload link')
+  await expect(link).toBeVisible()
+  const url = await link.inputValue()
+  await page.keyboard.press('Escape')
+  const request = page.getByRole('listitem').filter({ hasText: label })
+  await expect(request).toContainText('Awaiting upload')
+
+  const client = await browser.newContext()
+  try {
+    const upload = await client.newPage()
+    await upload.goto(url)
+    await expect(upload.getByRole('heading', { name: label })).toBeVisible()
+    expect(new URL(upload.url()).hash).toBe('')
+    for (const size of sizes) {
+      await upload.setViewportSize(size)
+      expect(await upload.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await upload.screenshot({ path: testInfo.outputPath(`client-upload-${size.width}.png`) })
+    }
+    const fixture = fileURLToPath(new URL('./fixtures/brief.pdf', import.meta.url))
+    await upload.getByLabel('Client PDF').setInputFiles({ name: 'invalid.pdf', mimeType: 'application/pdf', buffer: Buffer.from('bad') })
+    await upload.getByRole('button', { name: 'Send PDF' }).click()
+    await expect(upload.getByRole('alert')).toContainText('valid, unencrypted PDF')
+    await upload.getByLabel('Client PDF').setInputFiles(fixture)
+    await upload.getByRole('button', { name: 'Send PDF' }).click()
+    await expect(upload.getByRole('status')).toContainText('PDF received')
+    const reopened = await client.newPage()
+    await reopened.goto(url)
+    await expect(reopened.getByRole('alert')).toContainText('This link is unavailable')
+    await page.reload()
+    await expect(request).toContainText('Submitted')
+    const endpoint = await request.getByRole('link', { name: 'Review PDF (opens new tab)' }).getAttribute('href')
+    expect(endpoint).toMatch(new RegExp(`^/api/matters/${matterId}/documents/`))
+    const response = await page.request.get(endpoint!)
+    expect((await response.body()).equals(readFileSync(fixture))).toBe(true)
+    expect((await client.request.get(new URL(endpoint!, url).href)).status()).toBe(401)
+  } finally {
+    await client.close()
+  }
+})
 test('Admin signs an exact PDF version and can download it after reload', async ({ page }, testInfo) => {
   await signIn(page)
   await expect(page.getByRole('heading', { name: 'Practice overview' })).toBeVisible()

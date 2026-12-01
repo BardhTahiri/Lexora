@@ -299,6 +299,9 @@
   border: 1px dashed var(--work-control); border-radius: var(--work-radius); background: var(--work-surface);
 }
 .work-drop.is-dragging { border-color: var(--work-accent); background: var(--work-hover); }
+.public-signature.work-client-upload { grid-template-columns: minmax(0, 1fr); }
+.work-client-upload .work-upload-form { width: 100%; margin-top: 16px; }
+.work-request-list { margin-top: 16px; }
 .work-drop-copy { flex: 1 1 190px; min-width: 0; }
 .work-drop-copy p { color: var(--work-muted); font-size: .75rem; margin-top: 3px; }
 .work-file-picker { position: relative; cursor: pointer; }
@@ -375,6 +378,8 @@
   .work-tabs { gap: 0 5px; margin-bottom: 18px; }
   .work-tabs a { padding-inline: 6px; }
   .work-file-list > li { display: grid; grid-template-columns: 34px minmax(0,1fr); align-items: start; gap: 6px 12px; padding: 10px 12px; }
+  .work-request-list .work-file-list > li { grid-template-columns: minmax(0,1fr); }
+  .work-request-list .work-file-list .work-row-buttons { grid-column: 1; }
   .work-file-list .work-row-buttons { grid-column: 2; }
   .work-drop { padding: 12px; }
   .work-summary-list li { flex-wrap: wrap; }

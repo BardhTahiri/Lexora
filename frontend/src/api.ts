@@ -1,4 +1,5 @@
 export interface Admin { displayName: string; email: string }
+export interface UploadRequest { id: string; label: string; expiresAt: string; status: string; documentId: string | null }
 export interface AdminSignature { documentId: string; signerName: string; signedAt: string }
 export interface SignaturePreview { signerName: string; documentName: string; version: number; expiresAt: string; signedAt: string | null }
 export interface SignatureRequest { id: string; documentId: string; signerName: string; email: string; expiresAt: string; sentAt: string | null; viewedAt: string | null; startedAt: string | null; signedAt: string | null; status: 'Prepared' | 'Sent' | 'Viewed' | 'Started' | 'Signed' | 'Delivery failed' | 'Expired' | 'Revoked' }
@@ -42,6 +43,22 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 }
 
 export const api = {
+  uploadRequests: (matterId: string, page: number, signal: AbortSignal) =>
+    request<{ items: UploadRequest[]; hasNext: boolean }>(`matters/${matterId}/upload-requests?page=${page}`, { signal }),
+  createUploadRequest: (matterId: string, label: string) =>
+    write<{ token: string }>(`matters/${matterId}/upload-requests`, { label }),
+  revokeUploadRequest: (matterId: string, id: string) =>
+    write<void>(`matters/${matterId}/upload-requests/${id}/revoke`),
+  inspectUpload: (token: string, signal: AbortSignal) =>
+    request<{ label: string }>('public/upload/inspect', {
+      method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }), signal,
+    }),
+  submitUpload: (token: string, file: File) => {
+    const body = new FormData()
+    body.append('token', token)
+    body.append('file', file)
+    return request<void>('public/upload', { method: 'POST', credentials: 'omit', body })
+  },
   inspectSignature: (token: string) => request<SignaturePreview>('public/signature/inspect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }),
   startSignature: (token: string) => request<void>('public/signature/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }),
   completeSignature: (token: string, signerName: string, typedSignature: string) => request<void>('public/signature/complete', {

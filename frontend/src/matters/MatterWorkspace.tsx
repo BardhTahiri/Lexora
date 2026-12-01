@@ -8,10 +8,12 @@ import { MatterDocuments } from './MatterDocuments'
 import { MatterNotes } from './MatterNotes'
 import { MatterTasks } from './MatterTasks'
 import { OpenMatter } from './OpenMatter'
+import { MatterUploadRequests } from './MatterUploadRequests'
 
 const sections = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
   { id: 'documents', label: 'Documents', icon: FileText },
+  { id: 'requests', label: 'Requests', icon: FileText },
   { id: 'signatures', label: 'Signatures', icon: PenLine },
   { id: 'tasks', label: 'Tasks', icon: CheckSquare },
   { id: 'notes', label: 'Notes', icon: StickyNote },
@@ -76,6 +78,7 @@ export function MatterWorkspace({ matterId, section, onExpired }: {
         <div tabIndex={-1} ref={panel} className="work-matter-panel">
           {active === 'overview' && <MatterSummary matter={record} />}
           {active === 'documents' && <MatterDocuments matterId={matterId} />}
+          {active === 'requests' && <MatterUploadRequests matterId={matterId} />}
           {active === 'signatures' && <MatterDocuments matterId={matterId} signaturesOnly />}
           {active === 'tasks' && <MatterTasks matterId={matterId} />}
           {active === 'notes' && <MatterNotes matterId={matterId} />}

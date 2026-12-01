@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -8,7 +9,8 @@ public class SessionOperationFilter : IOperationFilter
 {
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {
-        if (context.ApiDescription.HttpMethod is "POST" or "PUT")
+        if (context.ApiDescription.HttpMethod is "POST" or "PUT" &&
+            !context.ApiDescription.ActionDescriptor.FilterDescriptors.Any(filter => filter.Filter is IgnoreAntiforgeryTokenAttribute))
         {
             operation.Parameters ??= [];
             operation.Parameters.Add(new OpenApiParameter

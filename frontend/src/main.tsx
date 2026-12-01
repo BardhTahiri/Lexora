@@ -9,9 +9,11 @@ import { Feedback } from './components/Feedback'
 import { SignIn } from './auth/SignIn'
 import { Workspace } from './dashboard/Workspace'
 import { SignPreview } from './signing/SignPreview'
+import { ClientUpload } from './matters/ClientUpload'
 
 function endSession() {
   client.removeQueries({ queryKey: ['documents'] })
+  client.removeQueries({ queryKey: ['upload-requests'] })
   client.removeQueries({ queryKey: ['notes'] })
   client.removeQueries({ queryKey: ['tasks'] })
   client.removeQueries({ queryKey: ['matters'] })
@@ -37,4 +39,5 @@ function App() {
 const workspaceHashes = ['#overview', '#matters', '#deadlines', '#clients', '#register', '#main']
 const showLanding = ['/', '/index.html'].includes(window.location.pathname) &&
   !workspaceHashes.includes(window.location.hash) && !window.location.hash.startsWith('#matter/')
-createRoot(document.getElementById('root')!).render(<StrictMode><QueryClientProvider client={client}>{window.location.pathname === '/sign' ? <SignPreview /> : showLanding ? <Landing /> : <App />}</QueryClientProvider></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><QueryClientProvider client={client}>{window.location.pathname === '/sign' ? <SignPreview />
+  : window.location.pathname === '/upload' ? <ClientUpload /> : showLanding ? <Landing /> : <App />}</QueryClientProvider></StrictMode>)

@@ -13,6 +13,7 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
 
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<SignatureRequest> SignatureRequests => Set<SignatureRequest>();
+    public DbSet<UploadRequest> UploadRequests => Set<UploadRequest>();
     public DbSet<SignedRecord> SignedRecords => Set<SignedRecord>();
     public DbSet<EmailOutbox> EmailOutbox => Set<EmailOutbox>();
     public DbSet<MatterDocument> Documents => Set<MatterDocument>();
@@ -23,6 +24,17 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<UploadRequest>(r =>
+        {
+            r.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);
+            r.HasOne<MatterDocument>().WithOne().HasForeignKey<UploadRequest>(x => new { x.DocumentId, x.MatterId })
+                .HasPrincipalKey<MatterDocument>(d => new { d.Id, d.MatterId }).OnDelete(DeleteBehavior.Restrict);
+            r.Property(x => x.Label).HasMaxLength(160);
+            r.Property(x => x.TokenHash).HasMaxLength(64);
+            r.HasIndex(x => x.TokenHash).IsUnique();
+            r.HasIndex(x => new { x.MatterId, x.CreatedAt });
+            r.ToTable(t => t.HasCheckConstraint("CK_UploadRequest_Expiry", "\"ExpiresAt\" > \"CreatedAt\""));
+        });
         model.Entity<SignatureRequest>(r =>
         {
             r.HasOne<MatterDocument>().WithMany().HasForeignKey(x => new { x.DocumentId, x.MatterId }).HasPrincipalKey(x => new { x.Id, x.MatterId }).OnDelete(DeleteBehavior.Restrict);

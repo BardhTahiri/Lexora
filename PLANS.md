@@ -8,6 +8,12 @@
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
 
+Client PDF uploads (Dec 1): the matter Requests tab issues and revokes seven-day upload links. Clients can submit one PDF without an account. The Admin can review the received file and use the existing signing workflow. Apply the ClientUploadRequests migration using the initializer from an updated build. See ADR 0018.
+
+Verification: the Release build had zero warnings, all 42 .NET tests passed with isolated PostgreSQL 17, and EF reported no model drift. Frontend lint, type checking, production build and four Vitest tests passed. The client upload, Admin signing, and workspace accessibility Playwright checks passed. The upload replay assertion passed after changing it to reopen the link in a fresh tab. The public upload page was inspected at 375, 768 and 1440 px. The full browser suite and live deployment were outside this run.
+
+Remaining product areas are review decisions and corrections, request email and follow-ups, and notifications with matter activity and pending actions. Release checks follow.
+
 Admin signing (Nov 30): authenticated Admins can sign an exact PDF version with explicit consent and a typed account name. The form lives in the version's Signature requests panel and shows the stored signer, signing date and signed PDF download after signing. PostgreSQL stores the Admin ID, signed PDF, hashes and UTC timestamp without changing the original. An active client invitation or any previous signature blocks the action. The API also checks that the document belongs to the active matter. API contracts and ADR 0017 document the routes and schema. Apply the AdminSigning migration through the initializer before use.
 
 Verification: Release build passed with zero warnings, all 41 .NET tests passed against an isolated PostgreSQL 17 cluster, and EF reported no pending model changes. The new integration test covers authentication, CSRF, consent/name validation, active invitation conflict, concurrent signing, hashes, PDF page count, original-byte retention and archived access. The migration succeeded both on a fresh test schema and while upgrading a schema at the previous ClientSigning migration. Docker did not respond, so the container build and hosted CI were not run for this slice.
@@ -20,7 +26,7 @@ Authenticated workspace redesign (Nov 30). The shell, practice overview, client 
 
 Verification: TypeScript and production build passed. The .NET Release build reported zero warnings and all 40 tests passed with isolated PostgreSQL 17. All 26 Playwright tests passed against the rebuilt app, including Mailpit signing, client and matter writes, archive confirmation, file drop, version actions and the four-width review. Reviewed desktop and mobile captures and corrected cramped names, stacked row actions and wrapping tabs before capturing again. Axe and authenticated console checks passed at 1440, 1280, 768 and 390 px. The baseline ran in local Compose. The new isolated Compose startup stalled, so final checks used a native .NET host and temporary PostgreSQL with the local Mailpit service. These checks do not include hosted CI.
 
-The dedicated activity log and external document requests remain part of the existing milestones. Overview displays recent notes and outstanding tasks from the existing first pages. No upload percentage or client matter counts are available from current APIs.
+The dedicated activity log remains part of the existing milestones. Overview displays recent notes and outstanding tasks from the existing first pages. No upload percentage or client matter counts are available from current APIs.
 
 Frontend redesign (Nov 30): public landing at `/`, workspace at `/workspace`, existing workspace hash bookmarks retained, and `/sign` unchanged. A shared dark green/mint presentation layer restyles sign-in, dashboard, client and matter forms, document/signature controls and the public signing screen. Landing includes responsive navigation, interactive capability previews and the supplied liquid-type moment. No API client or backend behavior changed. See ADR 0015 and `docs/frontend-design-plan.md`.
 

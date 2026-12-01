@@ -390,6 +390,53 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Lexora.Domain.Matters.UploadRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<Guid>("MatterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("DocumentId", "MatterId")
+                        .IsUnique();
+
+                    b.HasIndex("MatterId", "CreatedAt");
+
+                    b.ToTable("UploadRequests", t =>
+                        {
+                            t.HasCheckConstraint("CK_UploadRequest_Expiry", "\"ExpiresAt\" > \"CreatedAt\"");
+                        });
+                });
+
             modelBuilder.Entity("Lexora.Infrastructure.Persistence.AdminUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -679,6 +726,21 @@ namespace Lexora.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("Lexora.Domain.Matters.MatterDocument", "Id", "MatterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Lexora.Domain.Matters.UploadRequest", b =>
+                {
+                    b.HasOne("Lexora.Domain.Matters.Matter", null)
+                        .WithMany()
+                        .HasForeignKey("MatterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Lexora.Domain.Matters.MatterDocument", null)
+                        .WithOne()
+                        .HasForeignKey("Lexora.Domain.Matters.UploadRequest", "DocumentId", "MatterId")
+                        .HasPrincipalKey("Lexora.Domain.Matters.MatterDocument", "Id", "MatterId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
