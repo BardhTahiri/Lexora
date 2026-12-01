@@ -34,7 +34,19 @@ To run the real Mailpit browser check, set `LEXORA_MAILPIT_URL=http://127.0.0.1:
 
 The same mail settings enable the optional recipient field in a matter's **Requests** tab. Use a fictional address to send an upload request or a correction to Mailpit. Lexora schedules one follow-up three days after the first successful send while the PDF is outstanding. Leave the recipient blank to share the link manually.
 
-For a native or hosted API, enable delivery with `SignatureEmail__Enabled=true` and configure `SignatureEmail__PublicOrigin`, `SignatureEmail__Host`, `SignatureEmail__Port`, `SignatureEmail__StartTls`, and `SignatureEmail__From`. Use `SignatureEmail__Username` and `SignatureEmail__Password` from the environment or secret store when the SMTP relay requires credentials. Outside development the API requires a public HTTPS origin and SMTP STARTTLS. Retain the app's Data Protection keys across restarts and replicas because they decrypt pending invitations. Run the initializer before starting the upgraded API.
+For SMTP on a native or hosted API, enable delivery with `SignatureEmail__Enabled=true` and configure `SignatureEmail__PublicOrigin`, `SignatureEmail__Host`, `SignatureEmail__Port`, `SignatureEmail__StartTls`, and `SignatureEmail__From`. Use `SignatureEmail__Username` and `SignatureEmail__Password` from the environment or secret store when the SMTP relay requires credentials. Outside development the SMTP setup requires a public HTTPS origin and STARTTLS.
+
+For Sendcorex on Render, set these service environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `SignatureEmail__Enabled` | `true` |
+| `SignatureEmail__Provider` | `sendcorex` |
+| `SignatureEmail__From` | `notifications@lexora.art` or another sender on a verified domain |
+| `SignatureEmail__PublicOrigin` | The HTTPS origin where the Lexora application is served |
+| `SENDCOREX_API_KEY` | Sendcorex API key stored in Render |
+
+The HTTPS sender uses the existing worker for signing invitations, upload requests, corrections and reminders. Local SMTP remains the default. On Render Free, the worker pauses while the service sleeps. A queued link can only be sent after a restart if the Data Protection keys used to encrypt it survived. Keep those keys in persistent storage where available. The transport itself needs no migration. Apply pending upload email migrations before starting the worker.
 
 If you run the API with `dotnet run` and the frontend with Vite, start Mailpit with `docker compose --profile mail up -d --no-deps mailpit`. Its SMTP port is available only on your computer at `127.0.0.1:1025` (or `MAILPIT_SMTP_PORT` in `.env`). In the PowerShell terminal that starts the API, set `SignatureEmail__Enabled=true`, `SignatureEmail__PublicOrigin=http://localhost:5173`, `SignatureEmail__Host=127.0.0.1`, `SignatureEmail__Port=1025`, `SignatureEmail__StartTls=false`, and `SignatureEmail__From=invitations@lexora.example`. Then restart `dotnet run --project src/Lexora.Api --launch-profile Lexora.Api`. If you serve the frontend from another address, use that address as `PublicOrigin`. The root `.env` only configures Compose; it does not configure a native `dotnet run` process. A Prepared request already in the local database is picked up after the worker starts, provided its link has not expired or been revoked.
 

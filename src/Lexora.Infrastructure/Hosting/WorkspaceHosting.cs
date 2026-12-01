@@ -59,8 +59,14 @@ public static class WorkspaceHosting
         builder.Services.AddSingleton<ISignedPdfBuilder, SignedPdfBuilder>();
         if (emailEnabled)
         {
-            builder.Services.AddSingleton(SignatureEmailSettings.Read(config, builder.Environment));
-            builder.Services.AddSingleton<ISignatureMailer, SmtpSignatureMailer>();
+            var mailSettings = SignatureEmailSettings.Read(config, builder.Environment);
+            builder.Services.AddSingleton(mailSettings);
+            if (mailSettings.SendcorexApiKey is not null)
+                builder.Services.AddHttpClient<ISignatureMailer, SendcorexMailer>()
+                    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                    .RemoveAllLoggers();
+            else
+                builder.Services.AddSingleton<ISignatureMailer, SmtpSignatureMailer>();
             builder.Services.AddScoped<SignatureEmailDelivery>();
             builder.Services.AddScoped<UploadRequestEmailDelivery>();
             builder.Services.AddHostedService<SignatureEmailWorker>();

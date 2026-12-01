@@ -66,11 +66,11 @@ public class SignatureEmailDelivery
                 db.EmailOutbox.Remove(entry);
             }
             catch (Exception error) when (!ct.IsCancellationRequested && error is
-                (SmtpException or FormatException or CryptographicException or OperationCanceledException))
+                (SmtpException or HttpRequestException or IOException or FormatException or CryptographicException or OperationCanceledException))
             {
                 // SMTP replies may contain recipient data. Do not log the exception or message body.
                 logger.LogWarning("Signature email delivery attempt {Attempt} failed ({ErrorType}).", entry.Attempts, error.GetType().Name);
-                if (entry.Attempts >= 3 || error is CryptographicException or FormatException)
+                if (entry.Attempts >= 3 || error is CryptographicException or FormatException or EmailRejectedException)
                 {
                     request.DeliveryFailedAt = clock.GetUtcNow();
                     db.EmailOutbox.Remove(entry);
