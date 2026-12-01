@@ -47,7 +47,9 @@ public static class WorkspaceHosting
         builder.Services.AddScoped<IDocumentStore, DocumentStore>();
         builder.Services.AddScoped<IDocumentService, DocumentService>();
         builder.Services.AddScoped<IUploadRequestStore, UploadRequestStore>();
-        builder.Services.AddScoped<UploadRequestService>();
+        var emailEnabled = config.GetValue<bool>("SignatureEmail:Enabled");
+        builder.Services.AddScoped(s => new UploadRequestService(s.GetRequiredService<IUploadRequestStore>(),
+            s.GetRequiredService<IPdfValidator>(), s.GetRequiredService<TimeProvider>(), emailEnabled));
         builder.Services.AddScoped<ISignatureRequestService, SignatureRequestService>();
         builder.Services.AddScoped<ISignatureRequestStore, SignatureRequestStore>();
         builder.Services.AddScoped<IAdminSignatureService, AdminSignatureService>();
@@ -55,11 +57,12 @@ public static class WorkspaceHosting
         builder.Services.AddScoped<IPublicSignatureService, PublicSignatureService>();
         builder.Services.AddScoped<IPublicSignatureStore, PublicSignatureStore>();
         builder.Services.AddSingleton<ISignedPdfBuilder, SignedPdfBuilder>();
-        if (config.GetValue<bool>("SignatureEmail:Enabled"))
+        if (emailEnabled)
         {
             builder.Services.AddSingleton(SignatureEmailSettings.Read(config, builder.Environment));
             builder.Services.AddSingleton<ISignatureMailer, SmtpSignatureMailer>();
             builder.Services.AddScoped<SignatureEmailDelivery>();
+            builder.Services.AddScoped<UploadRequestEmailDelivery>();
             builder.Services.AddHostedService<SignatureEmailWorker>();
         }
         builder.Services.AddSingleton<IPdfValidator, PdfValidator>();
@@ -158,6 +161,7 @@ public static class WorkspaceHosting
             GRANT SELECT, INSERT ON "Documents" TO lexora_app;
             GRANT SELECT, INSERT ON "UploadRequests" TO lexora_app;
             GRANT UPDATE ("RevokedAt", "DocumentId", "ReviewedAt", "CorrectionRequested") ON "UploadRequests" TO lexora_app;
+            GRANT UPDATE ("EncryptedEmailToken", "NextEmailAt", "EmailSentAt", "ReminderSentAt", "EmailFailedAt", "EmailAttempts") ON "UploadRequests" TO lexora_app;
             GRANT SELECT, INSERT ON "SignatureRequests" TO lexora_app;
             GRANT SELECT, INSERT, DELETE ON "EmailOutbox" TO lexora_app;
             GRANT UPDATE ("Attempts", "NextAttemptAt") ON "EmailOutbox" TO lexora_app;

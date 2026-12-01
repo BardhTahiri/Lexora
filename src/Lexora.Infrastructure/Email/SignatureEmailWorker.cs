@@ -21,9 +21,11 @@ public class SignatureEmailWorker : BackgroundService
         {
             try
             {
-                await using var scope = scopes.CreateAsyncScope();
-                if (await scope.ServiceProvider.GetRequiredService<SignatureEmailDelivery>().DeliverNextAsync(stoppingToken))
-                    continue;
+                await using var signatures = scopes.CreateAsyncScope();
+                await using var uploads = scopes.CreateAsyncScope();
+                var sentSignature = await signatures.ServiceProvider.GetRequiredService<SignatureEmailDelivery>().DeliverNextAsync(stoppingToken);
+                var sentUpload = await uploads.ServiceProvider.GetRequiredService<UploadRequestEmailDelivery>().DeliverNextAsync(stoppingToken);
+                if (sentSignature || sentUpload) continue;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -31,7 +33,7 @@ public class SignatureEmailWorker : BackgroundService
             }
             catch (Exception error)
             {
-                logger.LogError("Signature email worker could not process the queue ({ErrorType}).", error.GetType().Name);
+                logger.LogError("Lexora email worker could not process the queue ({ErrorType}).", error.GetType().Name);
             }
 
             await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);

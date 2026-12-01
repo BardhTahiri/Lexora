@@ -15,7 +15,7 @@ public class UploadRequestsController(UploadRequestService requests) : Controlle
 
     [HttpPost, RequestSizeLimit(2048)]
     public async Task<IActionResult> Create(Guid matterId, UploadRequestInput input, CancellationToken ct) =>
-        (await requests.CreateAsync(matterId, input.Label, ct)).ToActionResult();
+        (await requests.CreateAsync(matterId, input.Label, input.Email, ct)).ToActionResult();
 
     [HttpPost("{id:guid}/revoke")]
     public async Task<IActionResult> Revoke(Guid matterId, Guid id, CancellationToken ct) =>
