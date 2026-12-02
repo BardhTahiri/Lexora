@@ -1,58 +1,66 @@
 # Lexora
 
-Lexora is a legal matter workspace for the Amanet take-home. It includes client and matter records, tasks, notes, PDF version history and client signing by invitation. The public landing page introduces the platform; choose **Open workspace** to sign in. The demo contains fictional data.
+Lexora is a legal matter and document signing workspace built for the Amanet Full-Stack Engineer take-home assignment. A firm administrator manages clients, matters, and PDFs. External clients upload requested documents and sign a specific PDF version through an expiring link, without creating an account. The demo uses fictional legal matters.
 
-## Run the local demo
+![Lexora landing page with the Open workspace button and a lease agreement preview](docs/ui-review/landing.png)
 
-Install Docker with Compose v2 or newer and Node.js 22.22 (the version used by CI). Run these commands from the repository root.
+## Run the demo
+
+Install Docker with Compose v2 and Node.js 22.22. From the repository root, generate the local configuration and start the app.
 
 ```sh
 node scripts/setup-demo.mjs
 docker compose up --build --wait app
 ```
 
-Open the [local workspace](http://127.0.0.1:5080). Sign in with **admin@lexora.example** and the value of **DEMO_ADMIN_PASSWORD** in the generated root `.env`. Each checkout generates its own credentials. The setup command preserves an existing file. Keep it with its database volume between runs.
+Open the [workspace](http://127.0.0.1:5080/workspace). Sign in as **admin@lexora.example** using the value of `DEMO_ADMIN_PASSWORD` in your local `.env`.
 
-The landing page is `/`, administrator access is `/workspace`, and invitation links remain `/sign#TOKEN`. Existing workspace hash bookmarks remain supported. The frontend presentation decision is documented in [ADR 0015](docs/decisions/0015-frontend-redesign.md).
+The initializer applies EF Core migrations and seeds demo matters before the API starts. The setup script generates a unique Admin password per checkout and preserves an existing `.env`. Keep that file private. `docker compose down` stops the stack and retains its named volumes.
 
-The first build downloads the SDK, packages and base images. The initializer applies EF migrations and seeds the demo before the web service starts. Reopening the app preserves matter IDs, dates and the administrator’s password. `docker compose down` stops the services and retains named volumes. Use `LEXORA_PORT` in `.env` to change the host port if needed.
-
-| Local surface | Purpose |
+| Local URL | Purpose |
 | --- | --- |
-| [Workspace](http://127.0.0.1:5080) | Sign in, inspect matter summaries, review deadlines and sign out |
-| [Swagger UI](http://127.0.0.1:5080/swagger) | Explore the development API and its cookie and CSRF contracts |
-| [Readiness](http://127.0.0.1:5080/health/ready) | Verifies a read from the migrated matters table |
-| [Mailpit](http://127.0.0.1:8025) | Local mail viewer, available with `docker compose --profile mail up -d --wait mailpit` |
+| [127.0.0.1:5080](http://127.0.0.1:5080) | Public landing page |
+| [127.0.0.1:5080/workspace](http://127.0.0.1:5080/workspace) | Admin sign-in and matter workspace |
+| [127.0.0.1:5080/swagger](http://127.0.0.1:5080/swagger) | Development Swagger UI |
+| [127.0.0.1:5080/health/ready](http://127.0.0.1:5080/health/ready) | API and database readiness |
 
-### Try invitation delivery
+Adjust `LEXORA_PORT` in `.env` if port 5080 is in use.
 
-After an invitation arrives, the signer opens its link, downloads the PDF, chooses Start signing, types the invited name twice and confirms consent. The Admin request list then shows Signed and offers Download signed PDF. The original version remains available. Signing is a demo electronic signature based on possession of the email link; the certificate page records the signer text and UTC time.
+## Reviewer walkthrough
 
-Set `LEXORA_SIGNATURE_EMAIL_ENABLED=true` in the root `.env`, then run `docker compose --profile mail up --build --wait app mailpit`. Prepare a signature request for a fictional recipient, then open the invitation from Mailpit. Use the configured loopback workspace address so the emailed link points to the same origin. The default workflow keeps sending disabled. Enabling the worker also processes valid requests already in the outbox.
+1. **Manage a matter.** Open the **Matter register**, search by title, reference, or client, and filter by status or priority. Open a seeded matter and add a task with a due date and a private note. The **Clients** directory supports client creation, editing, and opening matters.
+2. **Work with PDFs.** In **Documents**, upload a sample PDF such as [the test fixture](frontend/e2e/fixtures/brief.pdf). Search by filename, preview or download it, then upload a new version. The original remains accessible in version history.
+3. **Request and review a client document.** In **Requests**, enter a document label and create the upload link. Copy it into a private browser window and submit a PDF. As Admin, review the submission and accept it or request a correction. A correction creates a new link and preserves the first submission. The dashboard tracks outstanding work.
+4. **Sign as Admin.** From **Signatures**, select a PDF version, review it, type your displayed account name, and confirm consent. For client signing by email, see [Local email and client signing](#local-email-and-client-signing).
+5. **Verify the record.** Download the signed PDF and check its signer and UTC timestamp. The Admin bell shows client uploads and signatures. The matter’s **Activity** tab records dated document, task, and signing events. Revoke an unused link to test how the public page handles an unavailable request.
 
-To run the real Mailpit browser check, set `LEXORA_MAILPIT_URL=http://127.0.0.1:8025` and run `npm run test:e2e -- --grep Mailpit` in `frontend`. Set `LEXORA_BASE_URL` too if you changed the app port.
+## Screenshots
 
-The same mail settings enable the optional recipient field in a matter's **Requests** tab. Use a fictional address to send an upload request or a correction to Mailpit. Lexora schedules one follow-up three days after the first successful send while the PDF is outstanding. Leave the recipient blank to share the link manually.
+![Lexora practice overview showing recent fictional matters, status badges, and upcoming deadlines](docs/ui-review/practice-overview.png)
 
-For SMTP on a native or hosted API, enable delivery with `SignatureEmail__Enabled=true` and configure `SignatureEmail__PublicOrigin`, `SignatureEmail__Host`, `SignatureEmail__Port`, `SignatureEmail__StartTls`, and `SignatureEmail__From`. Use `SignatureEmail__Username` and `SignatureEmail__Password` from the environment or secret store when the SMTP relay requires credentials. Outside development the SMTP setup requires a public HTTPS origin and STARTTLS.
+| Workspace view | Desktop | Phone |
+| --- | --- | --- |
+| Clients | [Desktop](docs/ui-review/after-clients-1440.jpg) | [Phone](docs/ui-review/after-clients-390.jpg) |
+| Matter register | [Desktop](docs/ui-review/after-register-1440.jpg) | [Phone](docs/ui-review/after-register-390.jpg) |
+| Matter workspace | [Desktop](docs/ui-review/after-matter-1440.jpg) | [Phone](docs/ui-review/after-matter-390.jpg) |
+| Documents | [Desktop](docs/ui-review/after-documents-1440.jpg) | [Phone](docs/ui-review/after-documents-390.jpg) |
+| Signatures | [Desktop](docs/ui-review/after-signatures-1440.jpg) | [Phone](docs/ui-review/after-signatures-390.jpg) |
+| Tasks | [Desktop](docs/ui-review/after-tasks-1440.jpg) | [Phone](docs/ui-review/after-tasks-390.jpg) |
+| Notes | [Desktop](docs/ui-review/after-notes-1440.jpg) | [Phone](docs/ui-review/after-notes-390.jpg) |
 
-For Sendcorex on Render, set these service environment variables:
+## Architecture and data integrity
 
-| Variable | Value |
-| --- | --- |
-| `SignatureEmail__Enabled` | `true` |
-| `SignatureEmail__Provider` | `sendcorex` |
-| `SignatureEmail__From` | `notifications@lexora.art` or another sender on a verified domain |
-| `SignatureEmail__PublicOrigin` | The HTTPS origin where the Lexora application is served |
-| `SENDCOREX_API_KEY` | Sendcorex API key stored in Render |
+- **Frontend** uses React, TypeScript, Vite, Tailwind CSS, and TanStack Query.
+- **Backend** uses ASP.NET Core MVC controllers and OpenAPI. Controllers delegate to application services, which depend on domain models and storage interfaces. Infrastructure supplies Entity Framework Core, PostgreSQL, ASP.NET Core Identity, PDF processing, and email delivery.
+- **Access control** uses an Admin session cookie and antiforgery validation for Admin writes. Public upload and signing tokens are action-scoped, hashed for lookup, and checked for expiry, revocation, and matter access.
+- **Documents** retain original PDF bytes and previous versions. A unique database constraint allows one completed signer per PDF version. Signing stores a separate PDF with a certificate page, the signer, UTC time, and SHA-256 hashes.
+- **Email** uses an outbox with retries. A prepared invitation is queued, and **Sent** means the mail provider accepted it. An outstanding upload can receive one reminder three days after the initial accepted send.
 
-The HTTPS sender uses the existing worker for signing invitations, upload requests, corrections and reminders. Local SMTP remains the default. On Render Free, the worker pauses while the service sleeps. A queued link can only be sent after a restart if the Data Protection keys used to encrypt it survived. Keep those keys in persistent storage where available. The transport itself needs no migration. Apply pending upload email migrations before starting the worker.
+See [Swagger](http://127.0.0.1:5080/swagger) for the API contract and [GitHub Actions](.github/workflows/ci.yml) for the project checks.
 
-If you run the API with `dotnet run` and the frontend with Vite, start Mailpit with `docker compose --profile mail up -d --no-deps mailpit`. Its SMTP port is available only on your computer at `127.0.0.1:1025` (or `MAILPIT_SMTP_PORT` in `.env`). In the PowerShell terminal that starts the API, set `SignatureEmail__Enabled=true`, `SignatureEmail__PublicOrigin=http://localhost:5173`, `SignatureEmail__Host=127.0.0.1`, `SignatureEmail__Port=1025`, `SignatureEmail__StartTls=false`, and `SignatureEmail__From=invitations@lexora.example`. Then restart `dotnet run --project src/Lexora.Api --launch-profile Lexora.Api`. If you serve the frontend from another address, use that address as `PublicOrigin`. The root `.env` only configures Compose; it does not configure a native `dotnet run` process. A Prepared request already in the local database is picked up after the worker starts, provided its link has not expired or been revoked.
+## Run the tests
 
-## Verify
-
-With the demo running, execute the same checks used by CI. The .NET suite migrates a fresh, randomly named PostgreSQL schema, seeds it twice and removes its own schema at the end.
+Start the local stack first. Backend integration tests use isolated PostgreSQL schemas. Playwright reads the generated demo password from `.env`.
 
 ```sh
 docker compose --profile checks run --build --rm tests
@@ -60,38 +68,30 @@ docker compose --profile checks run --rm --entrypoint dotnet tests ef migrations
 cd frontend
 npm ci
 npm run lint
-npm run typecheck
-npm test
 npm run build
+npm test
 npx playwright install chromium
 npm run test:e2e
 ```
 
-On Linux CI, use `npx playwright install --with-deps chromium`. Playwright reads the local demo password from the root `.env` and supports `LEXORA_BASE_URL` for an alternate port. Its browser tests cover login, reload, matter details, keyboard dismissal, logout, error recovery, empty data, session expiry and automated accessibility checks. Screenshots are written under the ignored `frontend/test-results` directory.
+To include Mailpit browser scenarios, add `LEXORA_MAILPIT_URL=http://127.0.0.1:8025` to the local `.env` and run `npm run test:e2e -- --grep Mailpit` with email enabled. Set `LEXORA_BASE_URL` if the app is running on a different port. On Linux CI, install Chromium with `npx playwright install --with-deps chromium`.
 
-For native .NET development, use the SDK in `global.json`, run `dotnet restore --locked-mode` and `dotnet tool restore`. Set `LEXORA_TEST_CONNECTION` to a dedicated PostgreSQL database whose role can create test schemas, then run `dotnet test Lexora.slnx -c Release`. For frontend iteration, run `npm run dev` in `frontend` while Compose serves the API on port 5080. Vite proxies same-origin API requests.
+For native development, install the .NET SDK pinned in `global.json` and use `Lexora.sln` in Visual Studio or `Lexora.slnx` with the CLI. The Vite dev server proxies API requests to the native API on port 5000.
 
-## Repository guide
+## Limits and hosting
 
-| Path | Responsibility |
-| --- | --- |
-| `src/Lexora.Domain` | Client/matter models, model safeguards and plain DTO classes in `DTOs` |
-| `src/Lexora.Application` | Use cases and validation in `Service`; service and infrastructure contracts in `Interfaces` |
-| `src/Lexora.Infrastructure` | Database connection, EF mapping/migrations, Identity, seed, query execution, middleware and OpenAPI setup |
-| `src/Lexora.Api` | Thin MVC controllers and the small `Program.cs` entry point |
-| `frontend/src` | React session handling, accessible login and workspace views |
-| `tests/Lexora.Tests`, `frontend/e2e` | Domain, PostgreSQL/HTTP and browser checks |
-| `compose.yaml`, `Dockerfile`, `.github/workflows/ci.yml` | Local stack, reproducible builds and CI |
+- The demo models one firm and one administrator role. Clients access only their requested action through the link. Each signing or upload link expires after seven days unless revoked sooner.
+- The typed signature is a demo electronic-signature workflow. Link possession alone provides no independent identity verification. The certificate page is a record of the transaction and does not create a cryptographic digital signature.
+- Uploads accept parseable, unencrypted PDFs up to 5 MiB and 200 pages. PDF validation provides structural checks only. PostgreSQL stores the PDF bytes and metadata together, which simplifies database consistency and increases database and backup size.
+- Local HTTP and Swagger are for development. Hosted operation requires HTTPS, persistent Data Protection keys, managed secrets, and database backups. On hosting plans that suspend the app, queued email waits for the application to resume.
+- For hosted email, set `SignatureEmail__Enabled=true` and `SignatureEmail__PublicOrigin` to the public HTTPS origin. For Sendcorex, set `SignatureEmail__Provider=sendcorex`, `SignatureEmail__From` to a verified sender, and `SENDCOREX_API_KEY` in the hosting secret store. For SMTP, set `SignatureEmail__Host`, `SignatureEmail__Port`, `SignatureEmail__From`, `SignatureEmail__StartTls=true`, and relay credentials when required.
 
-The dashboard definition and initialization trade-offs are recorded in the [architecture decision](docs/decisions/0001-workspace-foundation.md). The [API guide](docs/API.md) explains session handling and response semantics. [PLANS.md](PLANS.md) records the milestone boundary and verification results.
+### Local email and client signing
 
-The [service-layer refactor](docs/decisions/0002-service-layer-organization.md) explains the current backend layout and dependency injection. A request flows from controller to application service to an infrastructure implementation. Domain remains independent of ASP.NET, Identity and EF Core.
+The default local launch has email delivery disabled. You can share upload links manually and sign as Admin. Emailed client signing invitations, upload requests, corrections, and reminders need an email transport.
 
-## Local operations and limits
+For local testing, set `LEXORA_SIGNATURE_EMAIL_ENABLED=true` in `.env` and run `docker compose --profile mail up --wait app mailpit` after the initial build. Mailpit catches messages locally. Set `LEXORA_SIGNATURE_EMAIL_ENABLED=false` to disable email again.
 
-- If initialization fails, inspect `docker compose logs init`. Correct the connection or seed configuration and run `docker compose up --wait app` again. Changing a password in `.env` does not rotate an existing PostgreSQL or Identity password.
-- The app and Mailpit bind to loopback. PostgreSQL is internal to Compose. The local environment permits HTTP and exposes Swagger. A hosted installation needs HTTPS, host allowlisting, protected key storage, managed secrets, database backups and a recovery procedure.
-- A named volume stores data-protection keys across app restarts. A separate private volume reserves space for the PDF workflows. Email and file operations begin in later milestones.
-- The demo models one shared practice. Dates use UTC for the dashboard and date-only values for deadlines. Seed deadlines are relative to the first initialization and naturally age. M2 adds editing, search, tasks, notes and PDF handling. M3–M5 cover client links, signing and external submissions.
+Prepare a client signing invitation for an unsigned PDF version using a fictional address such as `client@example.test`. Open the invitation from [Mailpit](http://127.0.0.1:8025) in a private browser window. Download the PDF, select **Start signing**, enter the invited name as prompted, and confirm consent. The request progresses through **Sent**, **Viewed**, **Started**, and **Signed**.
 
-The architectural photograph is by Carol M. Highsmith. The Library of Congress lists no known restrictions on publication. Fonts and photography are served locally. [Library of Congress collection record](https://www.loc.gov/item/2011632073/)
+Architectural photograph by Carol M. Highsmith. The Library of Congress lists no known restrictions on publication. [Collection record](https://www.loc.gov/item/2011632073/)

@@ -1,7 +1,0 @@
-# Client signing
-
-The public invitation binds one signer to one immutable PDF version. A client downloads that version, starts signing, enters their name and a typed signature, confirms consent and submits. The server repeats link, matter, expiry and revocation checks on each action. Start is idempotent. Completion locks the request and matter, rejects another signed record for the version, then saves the result and Signed timestamp in one database transaction. Unique constraints cover the request and document version.
-
-The signed record stores the original and output SHA-256 digests, the exact original version ID, the signer name, typed signature and UTC time. The original PDF is never overwritten. The output contains the original pages plus a certificate page. The certificate uses a standard PDF font to work in the Linux container. Characters outside printable ASCII are replaced with question marks on that page; the database retains the exact Unicode signer text. This is a demo electronic signature and link possession is the only identity evidence.
-
-The client cannot reopen a completed signing form. The Admin can download the signed PDF from the request list. The API does not reveal the signed document anonymously. A connection loss after completion may make a client retry receive 409; refreshing the link shows Signed. Email provider delivery is separate and currently uses local Mailpit.

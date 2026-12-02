@@ -1,7 +1,0 @@
-# Public signature link inspection
-
-The public inspection endpoint accepts a 64-character hexadecimal bearer token in a POST body. Application hashes the decoded 32 bytes and checks the stored hash with a fixed-time comparison. Infrastructure resolves the exact document version and active matter. Expired, revoked, unknown and malformed tokens return the same 404 response. An IP rate limit caps inspection attempts. The response contains only signer name, document filename/version and expiry; it never returns PDF bytes or the token.
-
-The React `/sign` route reads the token from the URL fragment and removes the fragment from browser history before making the POST. Fragments are not sent in the HTTP request path, keeping them out of normal server request logs. The page has no external scripts and does not require an Admin session. It currently provides review metadata only; PDF viewing, consent, signing and email delivery follow in later slices. Opening the link does not change request state, so email scanners cannot mark it Viewed.
-
-Possession of the token is the only identity proof; this is not verified identity. The token belongs to a SignatureRequest, so it is scoped to the signing action and one immutable PDF version. A future public signing endpoint must repeat all checks before changing state and enforce one completion per version in the database. The encrypted outbox payload remains unsent in this slice.
