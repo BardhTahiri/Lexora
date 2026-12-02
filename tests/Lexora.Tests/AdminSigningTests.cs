@@ -14,6 +14,7 @@ namespace Lexora.Tests;
 [Trait("Category", "Postgres")]
 public class AdminSigningTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceFixture>
 {
+    //Test
     private HttpClient Client() => fixture.App.CreateClient(new WebApplicationFactoryClientOptions
         { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
 
