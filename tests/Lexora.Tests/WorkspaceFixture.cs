@@ -14,6 +14,8 @@ namespace Lexora.Tests;
 // Each run owns a fresh PostgreSQL schema, even when jobs share a server.
 public class WorkspaceFixture : IAsyncLifetime
 {
+    public static readonly System.Text.Json.JsonSerializerOptions ApiJson = new(System.Text.Json.JsonSerializerDefaults.Web)
+        { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
     private readonly string schema = "lexora_test_" + Guid.NewGuid().ToString("N");
     private readonly string connection = Environment.GetEnvironmentVariable("LEXORA_TEST_CONNECTION")
         ?? throw new InvalidOperationException("Set LEXORA_TEST_CONNECTION to a disposable PostgreSQL database, as described in README.md.");

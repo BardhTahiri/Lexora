@@ -33,6 +33,7 @@ public class MatterTaskStore : IMatterTaskStore
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         if (!await LockActiveMatterAsync(task.MatterId, ct)) return false;
         db.MatterTasks.Add(task);
+        db.MatterActivities.Add(new MatterActivity(task.MatterId, "task-added", task.CreatedAt, task.Title));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return true;
@@ -44,7 +45,9 @@ public class MatterTaskStore : IMatterTaskStore
         if (!await LockActiveMatterAsync(matterId, ct)) return false;
         var task = await db.MatterTasks.SingleOrDefaultAsync(t => t.Id == id && t.MatterId == matterId, ct);
         if (task is null) return false;
+        if (task.CompletedAt.HasValue == completed) return true;
         task.SetCompleted(completed, now);
+        db.MatterActivities.Add(new MatterActivity(matterId, completed ? "task-completed" : "task-reopened", now, task.Title));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return true;

@@ -94,7 +94,14 @@ public class AdminSigningTests(WorkspaceFixture fixture) : IClassFixture<Workspa
             new { signerName = "Jordan Example", email = "jordan@example.test" })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(path + "/pdf")).StatusCode);
 
+        var activityPath = $"/api/matters/{matterId}/activity";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(activityPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync(activityPath + "?page=0")).StatusCode);
+        var activity = (await http.GetFromJsonAsync<MatterActivityPage>(activityPath))!;
+        Assert.Equal("agreement.pdf", Assert.Single(activity.Items, item => item.Kind == "admin-signed").Label);
+        Assert.Empty((await http.GetFromJsonAsync<MatterActivityPage>(activityPath + "?page=2"))!.Items);
         (await Post(http, $"/api/matters/{matterId}/archive")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(activityPath)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(path + "/pdf")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Post(http, path, valid)).StatusCode);

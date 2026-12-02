@@ -3,7 +3,7 @@
 - [x] M2 Nov 28: clients/matters/tasks/notes, search/filter, PDF upload and preview. Persisted CRUD verified across delivered slices.
 - [ ] M3 Nov 29: immutable versions, signature requests, token policy, outbox, PDF generation. Test concurrency and failures.
 - [ ] M4 Nov 30: public sign portal, admin signing, state progress, email delivery, signed PDF download. E2E.
-- [ ] M5 Dec 1: external upload, review/correction loop, notifications/activity, pending actions. E2E.
+- [x] M5 Dec 2: external upload, review/correction loop, notifications/activity, pending actions. E2E.
 - [ ] M6 Dec 2: polish, accessibility/mobile, security regression, deployment preparation, README/ADRs/demo data.
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
@@ -26,7 +26,15 @@ Admin notifications and client activity: completed client uploads and signatures
 
 Verification: all 47 .NET tests passed on isolated PostgreSQL. Release build, frontend lint and production build, and the EF model check passed. Targeted Playwright checks validated marking a notification read, navigating to the matter workflow, keeping the upload awaiting review, and preserving the Activity entry. The workspace accessibility check passed. The inbox was visually checked at 375, 768 and 1440 px.
 
-The pending actions dashboard and final release checks remain.
+Pending actions (Dec 2): the practice overview shows review, task, upload and signature work for active matters, with full counts and five previews per group. Routes open the relevant matter tab. The dashboard derives results from the existing records and needs no migration. See ADR 0022.
+
+Verification: all 47 .NET tests passed against isolated PostgreSQL. Release build, frontend lint, type checking, production build, four Vitest tests and the EF model check passed. Two targeted Playwright tests verified the upload-to-review workflow and responsive workspace accessibility. The populated panel was visually checked at 375, 768 and 1440 px. Full browser regression and live smoke testing remain release checks.
+
+Matter activity coverage (Dec 2): Activity now includes document changes, request reviews, task changes and signing events. Apply the MatterActivityHistory migration. It preserves previously recorded client activity. See ADR 0023.
+
+Verification: 47 .NET tests passed against isolated PostgreSQL. Clean initialization and upgrade with an existing notification passed, and EF reported no model drift. Frontend lint, type checking, production build and four Vitest tests passed. Three targeted Playwright checks passed, covering the correction timeline, Admin signing and workspace accessibility. The populated timeline was inspected at 375, 768 and 1440 px.
+
+Final release checks remain.
 
 Admin signing (Nov 30): authenticated Admins can sign an exact PDF version with explicit consent and a typed account name. The form lives in the version's Signature requests panel and shows the stored signer, signing date and signed PDF download after signing. PostgreSQL stores the Admin ID, signed PDF, hashes and UTC timestamp without changing the original. An active client invitation or any previous signature blocks the action. The API also checks that the document belongs to the active matter. API contracts and ADR 0017 document the routes and schema. Apply the AdminSigning migration through the initializer before use.
 

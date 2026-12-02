@@ -15,6 +15,7 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
     public DbSet<SignatureRequest> SignatureRequests => Set<SignatureRequest>();
     public DbSet<UploadRequest> UploadRequests => Set<UploadRequest>();
     public DbSet<AdminNotification> AdminNotifications => Set<AdminNotification>();
+    public DbSet<MatterActivity> MatterActivities => Set<MatterActivity>();
     public DbSet<SignedRecord> SignedRecords => Set<SignedRecord>();
     public DbSet<EmailOutbox> EmailOutbox => Set<EmailOutbox>();
     public DbSet<MatterDocument> Documents => Set<MatterDocument>();
@@ -25,6 +26,13 @@ public class WorkspaceDb : IdentityDbContext<AdminUser, IdentityRole<Guid>, Guid
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<MatterActivity>(a =>
+        {
+            a.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);
+            a.Property(x => x.Kind).HasMaxLength(32);
+            a.Property(x => x.Label).HasMaxLength(160);
+            a.HasIndex(x => new { x.MatterId, x.CreatedAt, x.Id });
+        });
         model.Entity<AdminNotification>(n =>
         {
             n.HasOne<Matter>().WithMany().HasForeignKey(x => x.MatterId).OnDelete(DeleteBehavior.Restrict);

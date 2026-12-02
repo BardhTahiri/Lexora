@@ -9,7 +9,7 @@ import { MatterNotes } from './MatterNotes'
 import { MatterTasks } from './MatterTasks'
 import { OpenMatter } from './OpenMatter'
 import { MatterUploadRequests } from './MatterUploadRequests'
-import { NotificationList } from '../dashboard/Notifications'
+import { MatterActivity } from './MatterActivity'
 
 const sections = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
@@ -84,10 +84,7 @@ export function MatterWorkspace({ matterId, section, onExpired }: {
           {active === 'signatures' && <MatterDocuments matterId={matterId} signaturesOnly />}
           {active === 'tasks' && <MatterTasks matterId={matterId} />}
           {active === 'notes' && <MatterNotes matterId={matterId} />}
-          {active === 'activity' && <section className="work-feature" aria-labelledby="activity-title">
-            <header className="work-feature-head"><h2 id="activity-title">Client activity</h2></header>
-            <NotificationList matterId={matterId} />
-          </section>}
+          {active === 'activity' && <MatterActivity matterId={matterId} />}
         </div>
         {editing && <OpenMatter matter={record} onCancel={() => setEditing(false)} onSaved={() => setMessage('Matter updated.')} onExpired={onExpired} />}
         {archiving && <Dialog title="Archive matter?" onClose={() => setArchiving(false)} locked={archive.isPending}>

@@ -72,6 +72,7 @@ public class PublicSignatureStore : IPublicSignatureStore
             OriginalSha256 = document.Sha256, SignedSha256 = Convert.ToHexString(SHA256.HashData(signed)), Content = signed
         });
         request.SignedAt = now;
+        db.MatterActivities.Add(new MatterActivity(request.MatterId, "client-signed", now, document.Name));
         db.AdminNotifications.Add(new AdminNotification
         {
             MatterId = request.MatterId, SourceId = request.Id, Kind = "client-signed", CreatedAt = now

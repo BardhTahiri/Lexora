@@ -1,4 +1,5 @@
 export interface Admin { displayName: string; email: string }
+export interface MatterActivity { id: string; kind: string; createdAt: string; label: string | null }
 export interface AdminNotification {
   id: string; matterId: string; matterTitle: string; kind: 'client-uploaded' | 'client-signed'
   createdAt: string; readAt: string | null
@@ -24,6 +25,13 @@ export interface Matter {
 export interface Dashboard {
   asOf: string; openMatters: number; clients: number; dueInSevenDays: number
   recentMatters: Matter[]; upcomingDeadlines: Matter[]
+  pendingActions: PendingActionGroup[]
+}
+
+export interface PendingActionGroup {
+  kind: 'review' | 'upload' | 'signature' | 'task'
+  count: number
+  items: { id: string; matterId: string; matterTitle: string; label: string; dueDate: string | null; expiresAt: string | null }[]
 }
 
 export class ApiError extends Error {
@@ -52,6 +60,8 @@ async function write<T>(path: string, body?: unknown, method = 'POST') {
 }
 
 export const api = {
+  matterActivity: (matterId: string, page: number, signal: AbortSignal) =>
+    request<{ items: MatterActivity[]; hasNext: boolean }>(`matters/${matterId}/activity?page=${page}`, { signal }),
   notifications: (page: number, signal: AbortSignal, matterId?: string) =>
     request<{ items: AdminNotification[]; unreadCount: number; hasNext: boolean }>(
       'notifications?' + new URLSearchParams({ page: String(page), ...(matterId ? { matterId } : {}) }), { signal }),

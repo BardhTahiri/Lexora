@@ -3,10 +3,12 @@ import { ArrowUpRight, CalendarDays, Clock3, FolderOpen, UsersRound } from 'luci
 import { api, type Admin } from '../api'
 import { dueLabel, formatDate } from '../format'
 import { ListFeedback, MatterStatus, PageHeader, Table } from '../components/WorkspaceUI'
+import { PendingActions } from './PendingActions'
 
 export function Overview({ admin }: { admin: Admin }) {
   const query = useQuery({
     queryKey: ['dashboard', admin.email], queryFn: ({ signal }) => api.dashboard(signal),
+    refetchInterval: 15_000,
   })
   if (query.isError) return <ListFeedback title="The practice overview couldn’t load." retry={() => void query.refetch()} />
   if (!query.data) return <ListFeedback title="Loading your workspace…" loading />
@@ -46,5 +48,6 @@ export function Overview({ admin }: { admin: Admin }) {
             </a></li>)}</ol>}
       </section>
     </div>
+    <PendingActions items={data.pendingActions ?? []} today={data.asOf} />
   </div>
 }

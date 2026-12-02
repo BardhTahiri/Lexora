@@ -30,6 +30,7 @@ public class ResponseConvention : IApplicationModelConvention
                 "SignatureRequests.List" => new ProducesResponseTypeAttribute(typeof(List<SignatureRequestDetails>), 200),
                 "UploadRequests.List" => new ProducesResponseTypeAttribute(typeof(UploadRequestPage), 200),
                 "AdminNotifications.List" => new ProducesResponseTypeAttribute(typeof(AdminNotificationPage), 200),
+                "MatterActivity.List" => new ProducesResponseTypeAttribute(typeof(MatterActivityPage), 200),
                 "AdminNotifications.MarkRead" => new ProducesResponseTypeAttribute(204),
                 "UploadRequests.Create" => new ProducesResponseTypeAttribute(typeof(CreatedUploadRequest), 201),
                 "UploadRequests.Review" => new ProducesResponseTypeAttribute(typeof(CreatedUploadRequest), 201),
@@ -73,7 +74,7 @@ public class ResponseConvention : IApplicationModelConvention
                 continue;
             }
             if (controller.ControllerName is "SignatureRequests" or "AdminSignatures" or "UploadRequests") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
-            if (key == "AdminNotifications.MarkRead") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
+            if (key is "AdminNotifications.MarkRead" or "MatterActivity.List") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 404));
             if (key == "SignatureRequests.Create") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 409));
             if (key == "AdminSignatures.Sign") action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 409));
             action.Filters.Add(new ProducesResponseTypeAttribute(typeof(ProblemDetails), 401));

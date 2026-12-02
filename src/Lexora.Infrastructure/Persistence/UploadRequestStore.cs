@@ -13,6 +13,7 @@ public class UploadRequestStore(WorkspaceDb db, IDataProtectionProvider protecti
         if (!await LockMatterAsync(request.MatterId, ct)) return false;
         QueueEmail(request, token);
         db.UploadRequests.Add(request);
+        db.MatterActivities.Add(new MatterActivity(request.MatterId, "upload-requested", request.CreatedAt, request.Label));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;
@@ -33,6 +34,8 @@ public class UploadRequestStore(WorkspaceDb db, IDataProtectionProvider protecti
         if (row is null) return false;
         if (row.DocumentId is null)
         {
+            if (row.RevokedAt is null)
+                db.MatterActivities.Add(new MatterActivity(matterId, "upload-revoked", now, row.Label));
             row.RevokedAt ??= now;
             row.EncryptedEmailToken = null;
             row.NextEmailAt = null;
@@ -56,6 +59,8 @@ public class UploadRequestStore(WorkspaceDb db, IDataProtectionProvider protecti
         if (request.DocumentId is null || request.ReviewedAt != null) return 409;
         request.ReviewedAt = now;
         request.CorrectionRequested = correction != null;
+        db.MatterActivities.Add(new MatterActivity(matterId,
+            correction is null ? "submission-accepted" : "correction-requested", now, request.Label));
         if (correction != null)
         {
             correction.Label = request.Label;
@@ -81,6 +86,7 @@ public class UploadRequestStore(WorkspaceDb db, IDataProtectionProvider protecti
         document.CreatedAt = now;
         db.Documents.Add(document);
         request.DocumentId = document.Id;
+        db.MatterActivities.Add(new MatterActivity(request.MatterId, "client-uploaded", now, document.Name));
         db.AdminNotifications.Add(new AdminNotification
         {
             MatterId = request.MatterId, SourceId = request.Id, Kind = "client-uploaded", CreatedAt = now
