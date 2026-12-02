@@ -71,6 +71,7 @@ button, a { transition: background-color .16s ease, color .16s ease; }
 .error { color: #923e2c; font-size: 13px; margin-top: 12px; line-height: 1.5; }
 .feedback { min-height: 210px; padding: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; color: var(--muted); }
 .spin { animation: rotate 1s linear infinite; }
+.signin-submit .spin { flex-shrink: 0; animation-iteration-count: 5; }
 @keyframes rotate { to { transform: rotate(360deg); } }
 .skip { position: fixed; top: -100px; left: 12px; z-index: 5; padding: 12px; background: white; }
 .skip:focus { top: 12px; }
