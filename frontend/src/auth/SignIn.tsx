@@ -1,18 +1,22 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { ArrowRight, Eye, EyeOff, LockKeyhole, FileCheck2, Check } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, LockKeyhole, FileCheck2, Check, LoaderCircle } from 'lucide-react'
 import { api, ApiError, type Admin } from '../api'
 import { Brand } from '../components/Brand'
 
 export function SignIn({ onSuccess }: { onSuccess: (admin: Admin) => void }) {
   const [visible, setVisible] = useState(false)
+  const submitting = useRef(false)
   const login = useMutation({
     mutationFn: ({ email, password }: { email: string; password: string }) => api.login(email, password),
     onSuccess,
+    onSettled: () => { submitting.current = false },
   })
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting.current) return
     const form = new FormData(event.currentTarget)
+    submitting.current = true
     login.mutate({ email: String(form.get('email')).trim(), password: String(form.get('password')) })
   }
   const status = login.error instanceof ApiError ? login.error.status : undefined
@@ -38,8 +42,13 @@ export function SignIn({ onSuccess }: { onSuccess: (admin: Admin) => void }) {
             </button>
           </div>
           {login.isError && <p className="error" role="alert">{error}</p>}
-          <button className="primary" disabled={login.isPending}>{login.isPending ? 'Signing in…' : 'Sign in'}<ArrowRight size={17} /></button>
+          <button className="primary signin-submit" disabled={login.isPending}>
+            {login.isPending ? 'Signing in…' : 'Sign in'}
+            {login.isPending ? <LoaderCircle className="spin" size={17} aria-hidden="true" />
+              : <ArrowRight size={17} aria-hidden="true" />}
+          </button>
         </form>
+        <span className="sr-only" role="status">{login.isPending ? 'Signing in…' : ''}</span>
       </div>
       <div className="signin-foot"><LockKeyhole size={14} /> Private administrator access</div>
     </section>

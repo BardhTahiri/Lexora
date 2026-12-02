@@ -8,6 +8,8 @@
 - [ ] M7 Dec 3: fresh clone smoke test, verify hosted demo if available, review all requirements, submit before deadline.
 ## Current status
 
+Sign-in shows a circular progress indicator during authentication, announces the wait to screen readers and prevents repeat submissions. Reduced motion keeps the indicator still and preserves the status text.
+
 Sendcorex HTTPS transport uses the existing mail queues and a server-side API key. It disables open and click tracking and uses Sendcorex idempotency keys for retries. SMTP remains available for Mailpit. See the Render settings in the README.
 
 Client PDF uploads (Dec 1): the matter Requests tab issues and revokes seven-day upload links. Clients can submit one PDF without an account. The Admin can review the received file and use the existing signing workflow. Apply the ClientUploadRequests migration using the initializer from an updated build. See ADR 0018.
