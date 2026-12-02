@@ -15,6 +15,7 @@ function endSession() {
   client.removeQueries({ queryKey: ['documents'] })
   client.removeQueries({ queryKey: ['upload-requests'] })
   client.removeQueries({ queryKey: ['notifications'] })
+  client.removeQueries({ queryKey: ['matter-activity'] })
   client.removeQueries({ queryKey: ['notes'] })
   client.removeQueries({ queryKey: ['tasks'] })
   client.removeQueries({ queryKey: ['matters'] })

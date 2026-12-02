@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Lexora.Domain.DTOs;
+using Lexora.Domain.Matters;
 using Lexora.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +20,7 @@ public class UploadRequestTests(WorkspaceFixture fixture) : IClassFixture<Worksp
         using var client = fixture.App.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         using var scope = fixture.App.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<WorkspaceDb>();
-        var matters = await db.Matters.AsNoTracking().Take(2).ToListAsync();
+        var matters = await db.Matters.AsNoTracking().Where(m => m.Status != MatterStatus.Closed).Take(2).ToListAsync();
         var matter = matters[0].Id;
         var path = $"/api/matters/{matter}/upload-requests";
         const string upload = "/api/public/upload";
@@ -44,6 +45,10 @@ public class UploadRequestTests(WorkspaceFixture fixture) : IClassFixture<Worksp
         (await Write("/api/auth/login", new { email = DemoInitializer.Email, password = fixture.Password })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(path, new { label = "No CSRF" })).StatusCode);
         var token = await Create();
+        async Task<PendingActionGroup> Pending(string kind) => Assert.Single(
+            (await admin.GetFromJsonAsync<WorkspaceDashboard>("/api/dashboard", WorkspaceFixture.ApiJson))!.PendingActions, group => group.Kind == kind);
+
+        Assert.Equal(1, (await Pending("upload")).Count);
         var hash = Convert.ToHexString(SHA256.HashData(Convert.FromHexString(token)));
         var stored = await db.UploadRequests.AsNoTracking().SingleAsync(r => r.TokenHash == hash);
         Assert.DoesNotContain(token, await admin.GetStringAsync(path), StringComparison.OrdinalIgnoreCase);
@@ -62,6 +67,8 @@ public class UploadRequestTests(WorkspaceFixture fixture) : IClassFixture<Worksp
         Assert.Single(results, response => response.StatusCode == HttpStatusCode.NotFound);
         var row = Assert.Single((await admin.GetFromJsonAsync<UploadRequestPage>(path))!.Items);
         Assert.Equal("Submitted", row.Status);
+        Assert.Equal(0, (await Pending("upload")).Count);
+        Assert.Equal(row.Id, Assert.Single((await Pending("review")).Items).Id);
         const string inbox = "/api/notifications";
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(inbox)).StatusCode);
         var feed = (await admin.GetFromJsonAsync<AdminNotificationPage>(inbox))!;
@@ -74,6 +81,7 @@ public class UploadRequestTests(WorkspaceFixture fixture) : IClassFixture<Worksp
         Assert.Equal(HttpStatusCode.NoContent, (await Write(readPath)).StatusCode);
         var afterRead = (await admin.GetFromJsonAsync<AdminNotificationPage>($"{inbox}?matterId={matter}"))!;
         Assert.Equal(0, afterRead.UnreadCount);
+        Assert.Equal(1, (await Pending("review")).Count);
         Assert.NotNull(Assert.Single(afterRead.Items).ReadAt);
         Assert.Equal("Submitted", Assert.Single((await admin.GetFromJsonAsync<UploadRequestPage>(path))!.Items).Status);
         var documentPath = $"/api/matters/{matter}/documents/{row.DocumentId}";
@@ -104,6 +112,11 @@ public class UploadRequestTests(WorkspaceFixture fixture) : IClassFixture<Worksp
         var accepted = Assert.Single(history, item => item.Status == "Accepted");
         Assert.NotNull(accepted.ReviewedAt);
         Assert.NotEqual(row.DocumentId, accepted.DocumentId);
+        var activity = (await admin.GetFromJsonAsync<MatterActivityPage>($"/api/matters/{matter}/activity"))!;
+        Assert.Single(activity.Items, item => item.Kind == "correction-requested");
+        Assert.Single(activity.Items, item => item.Kind == "submission-accepted");
+        Assert.Equal(2, activity.Items.Count(item => item.Kind == "client-uploaded"));
+        Assert.Empty((await admin.GetFromJsonAsync<MatterActivityPage>($"/api/matters/{matters[1].Id}/activity"))!.Items);
         Assert.Equal(bytes, await admin.GetByteArrayAsync(documentPath));
 
         var revokedToken = await Create();
@@ -118,5 +131,7 @@ public class UploadRequestTests(WorkspaceFixture fixture) : IClassFixture<Worksp
             .SetProperty(r => r.CreatedAt, WorkspaceFixture.SeedDate.AddDays(-8))
             .SetProperty(r => r.ExpiresAt, WorkspaceFixture.SeedDate.AddDays(-1)));
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(upload + "/inspect", new { token = expiredToken })).StatusCode);
+        Assert.Equal(0, (await Pending("upload")).Count);
+        Assert.Equal(0, (await Pending("review")).Count);
     }
 }

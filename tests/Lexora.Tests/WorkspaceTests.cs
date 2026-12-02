@@ -103,6 +103,8 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Single(competingRequests, r => r.StatusCode == HttpStatusCode.Created);
             Assert.Single(competingRequests, r => r.StatusCode == HttpStatusCode.Conflict);
             var prepared = (await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!.Single();
+            var signatureActions = (await http.GetFromJsonAsync<WorkspaceDashboard>("/api/dashboard", WorkspaceFixture.ApiJson))!.PendingActions;
+            Assert.Contains(Assert.Single(signatureActions, group => group.Kind == "signature").Items, item => item.Id == prepared.Id);
             Assert.Equal("Prepared", prepared.Status);
             Assert.Equal(document.Id, prepared.DocumentId);
             var requestRecord = await db.SignatureRequests.AsNoTracking().SingleAsync(r => r.Id == prepared.Id);
@@ -277,9 +279,16 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
                 new { token = activeToken, signerName = "Jordan Example", typedSignature = "Jordan Example", consent = true })));
             Assert.Single(completions, response => response.StatusCode == HttpStatusCode.NoContent);
             Assert.Single(completions, response => response.StatusCode == HttpStatusCode.Conflict);
+            signatureActions = (await http.GetFromJsonAsync<WorkspaceDashboard>("/api/dashboard", WorkspaceFixture.ApiJson))!.PendingActions;
+            Assert.DoesNotContain(Assert.Single(signatureActions, group => group.Kind == "signature").Items, item => item.Id == sent.Id);
             var signingNotice = Assert.Single((await http.GetFromJsonAsync<AdminNotificationPage>(
                 $"/api/notifications?matterId={matterId}"))!.Items);
             Assert.Equal("client-signed", signingNotice.Kind);
+            var activity = (await http.GetFromJsonAsync<MatterActivityPage>($"/api/matters/{matterId}/activity"))!;
+            Assert.Single(activity.Items, item => item.Kind == "document-uploaded");
+            Assert.Single(activity.Items, item => item.Kind == "document-renamed");
+            Assert.Equal(2, activity.Items.Count(item => item.Kind == "document-version-added"));
+            Assert.Single(activity.Items, item => item.Kind == "client-signed");
             Assert.Equal("Signed", Assert.Single((await http.GetFromJsonAsync<List<SignatureRequestDetails>>(requestPath))!, r => r.Id == sent.Id).Status);
             var signedPdf = await http.GetAsync(requestPath + "/" + sent.Id + "/signed-pdf");
             signedPdf.EnsureSuccessStatusCode();
@@ -324,6 +333,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             await db.EmailOutbox.Where(e => db.SignatureRequests.Any(r => r.Id == e.SignatureRequestId && r.MatterId == matterId)).ExecuteDeleteAsync();
             await db.SignedRecords.Where(r => r.MatterId == matterId).ExecuteDeleteAsync();
             await db.AdminNotifications.Where(r => r.MatterId == matterId).ExecuteDeleteAsync();
+            await db.MatterActivities.Where(r => r.MatterId == matterId).ExecuteDeleteAsync();
             await db.SignatureRequests.Where(r => r.MatterId == matterId).ExecuteDeleteAsync();
             await db.Documents.Where(d => d.MatterId == matterId).ExecuteDeleteAsync();
             await db.Matters.Where(m => m.Id == matterId).ExecuteDeleteAsync();
@@ -411,6 +421,9 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal("Review draft", task.Title);
             Assert.Equal(new DateOnly(2030, 6, 18), task.DueDate);
             Assert.Equal(task.Id, Assert.Single((await http.GetFromJsonAsync<MatterTaskPage>(path))!.Items).Id);
+            async Task<PendingActionGroup> PendingTasks() => Assert.Single(
+                (await http.GetFromJsonAsync<WorkspaceDashboard>("/api/dashboard", WorkspaceFixture.ApiJson))!.PendingActions, group => group.Kind == "task");
+            Assert.Contains((await PendingTasks()).Items, item => item.Id == task.Id && item.DueDate == task.DueDate);
             var completion = path + $"/{task.Id}/completion";
             Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, completion, new { }, HttpMethod.Put)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await http.PutAsJsonAsync(completion, new { completed = true })).StatusCode);
@@ -420,10 +433,14 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
             Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, completion, new { completed = true }, HttpMethod.Put)).StatusCode);
             var completedAt = await db.MatterTasks.Where(t => t.Id == task.Id).Select(t => t.CompletedAt).SingleAsync();
             Assert.NotNull(completedAt);
+            Assert.DoesNotContain((await PendingTasks()).Items, item => item.Id == task.Id);
             Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, completion, new { completed = true }, HttpMethod.Put)).StatusCode);
             Assert.Equal(completedAt, await db.MatterTasks.Where(t => t.Id == task.Id).Select(t => t.CompletedAt).SingleAsync());
             Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(http, completion, new { completed = false }, HttpMethod.Put)).StatusCode);
             Assert.Null(await db.MatterTasks.Where(t => t.Id == task.Id).Select(t => t.CompletedAt).SingleAsync());
+            var activity = (await http.GetFromJsonAsync<MatterActivityPage>($"/api/matters/{matterId}/activity"))!;
+            Assert.Equal(new[] { "task-reopened", "task-completed", "task-added" }, activity.Items.Select(item => item.Kind));
+            Assert.All(activity.Items, item => Assert.Equal(task.Title, item.Label));
             for (var i = 0; i < 25; i++)
                 db.MatterTasks.Add(new MatterTask(matterId, $"Page task {i}", null, WorkspaceFixture.SeedDate));
             await db.SaveChangesAsync();
@@ -443,6 +460,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
         finally
         {
             await db.MatterTasks.Where(t => t.MatterId == matterId).ExecuteDeleteAsync();
+            await db.MatterActivities.Where(a => a.MatterId == matterId).ExecuteDeleteAsync();
             await db.Matters.Where(m => m.Id == matterId).ExecuteDeleteAsync();
         }
     }
@@ -602,9 +620,7 @@ public class WorkspaceTests(WorkspaceFixture fixture) : IClassFixture<WorkspaceF
 
         var response = await client.GetAsync("/api/dashboard");
         Assert.True(response.Headers.CacheControl?.NoStore);
-        var board = await response.Content.ReadFromJsonAsync<WorkspaceDashboard>(
-            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
-            { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
+        var board = await response.Content.ReadFromJsonAsync<WorkspaceDashboard>(WorkspaceFixture.ApiJson);
         Assert.Equal(5, board!.Clients);
         Assert.Equal(5, board.OpenMatters);
         Assert.Equal(3, board.DueInSevenDays);

@@ -17,10 +17,12 @@ public class DashboardService : IDashboardService
 
     public Task<WorkspaceDashboard> GetAsync(CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var now = clock.GetUtcNow();
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
         var query = new DashboardQuery
         {
             Today = today,
+            AsOf = now,
             DueBefore = today.AddDays(7),
             ExcludedStatus = MatterStatus.Closed,
             RecentLimit = 6,

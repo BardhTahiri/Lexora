@@ -37,6 +37,7 @@ public class AdminSignatureStore : IAdminSignatureStore
             OriginalSha256 = document.Sha256,
             SignedSha256 = Convert.ToHexString(SHA256.HashData(signed)), Content = signed
         });
+        db.MatterActivities.Add(new MatterActivity(matterId, "admin-signed", now, document.Name));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return 201;

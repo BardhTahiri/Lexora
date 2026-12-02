@@ -1,8 +1,12 @@
 # Lexora API
 
+## Matter activity
+
+`GET /api/matters/{matterId}/activity?page=1` returns `{ items, hasNext }` for an active matter, newest first, up to 25 per page. Each item has `id`, `kind`, UTC `createdAt`, and nullable `label`. It records document upload, rename and version changes, client upload requests and review decisions, task creation, completion and reopening, signature requests and revocations, and completed Admin and client signatures. Requires Admin authentication. Invalid pages return 400. Unknown and archived matters return 404. The response uses no-store.
+
 ## Admin notifications
 
-`GET /api/notifications?page=1` returns `{ items, unreadCount, hasNext }` for active matters. Each item has `id`, `matterId`, `matterTitle`, `kind`, `createdAt`, and nullable `readAt`. Kinds are `client-uploaded` and `client-signed`. Results are newest first, with up to 25 items per page. The count covers the whole filtered feed. The optional `matterId` query filters the feed for a matter's Activity tab.
+`GET /api/notifications?page=1` returns `{ items, unreadCount, hasNext }` for active matters. Each item has `id`, `matterId`, `matterTitle`, `kind`, `createdAt`, and nullable `readAt`. Kinds are `client-uploaded` and `client-signed`. Results are newest first, with up to 25 items per page. The count covers the whole filtered feed. The optional `matterId` query filters notifications to one matter.
 
 `POST /api/notifications/{id}/read` requires a CSRF token and returns 204. Repeated calls preserve the first read timestamp. Missing notifications and notifications on archived matters return 404. Both routes require the Admin session and use no-store responses. Read status is shared across the workspace and leaves the linked request or signature status intact.
 
@@ -131,6 +135,8 @@ The API and React application share an origin. The development OpenAPI document 
 4. Fetch CSRF again after login, then POST to logout. A request token obtained under the anonymous identity cannot authorize an authenticated mutation. Authentication errors use HTTP status codes that the UI can handle in place. API validation and error responses use Problem Details.
 
 ## Dashboard fields
+
+`pendingActions` contains four groups with `kind`, `count`, and `items`. The groups cover submitted PDFs awaiting review (`review`), unexpired and unrevoked requests awaiting a PDF (`upload`), unexpired and unrevoked unsigned requests (`signature`), and incomplete tasks (`task`). The groups exclude closed and archived matters. Each item has `id`, `matterId`, `matterTitle`, `label`, and nullable `dueDate` and `expiresAt`. Counts cover all matches. The overview displays up to five per group. Reviews are ordered by request creation time, requests by expiry, and tasks by due date with undated tasks last. The feed includes live request states even when email delivery failed, so staff can open the request and follow up. Reading a notification leaves pending work in place.
 
 | Field | Meaning |
 | --- | --- |

@@ -81,6 +81,14 @@
 .work-inbox-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--work-line); }
 .work-inbox-list li > div { min-width: 0; }
 .work-inbox-list a { text-decoration: underline; text-underline-offset: 3px; }
+.work-activity { padding-inline: var(--work-space-4); }
+.work-activity li:last-child { border-bottom: 0; }
+.work-pending { margin-top: var(--work-space-6); }
+.work-pending-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--work-space-5); padding: var(--work-space-4); }
+.work-pending-group h3 { margin-bottom: var(--work-space-2); font-weight: 620; }
+.work-pending-group > p { margin-block: var(--work-space-2); }
+.work-pending-group li a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+@media (max-width: 670px) { .work-pending-grid { grid-template-columns: minmax(0, 1fr); } }
 .work-shell [role=alert] { color: var(--work-danger); }
 .work-muted { color: var(--work-muted); }
 .work-shell .work-sidebar {

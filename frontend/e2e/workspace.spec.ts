@@ -80,8 +80,19 @@ test('external client submits one PDF to the requested matter', async ({ page, b
     await notice.getByRole('link', { name: 'Client PDF received' }).click()
     await expect(inbox).toBeHidden()
     await expect(request).toContainText('Submitted')
+    await navigate(page, 'Overview')
+    const pending = page.getByRole('region', { name: 'Pending actions' })
+    const openPending = pending.getByRole('link', { name: new RegExp('Open requests for ' + label) })
+    await expect(openPending).toBeVisible()
+    for (const size of sizes) {
+      await page.setViewportSize(size)
+      expect(await pending.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      await pending.screenshot({ path: testInfo.outputPath(`pending-actions-${size.width}.png`) })
+    }
+    await openPending.click()
+    await expect(request).toContainText('Submitted')
     await page.getByRole('link', { name: 'Activity', exact: true }).click()
-    const history = page.getByRole('region', { name: 'Client activity' })
+    const history = page.getByRole('region', { name: 'Matter activity' })
     await expect(history.getByRole('link', { name: 'Client PDF received' }).first()).toBeVisible()
     await history.getByRole('link', { name: 'Client PDF received' }).first().click()
     const endpoint = await request.getByRole('link', { name: 'Review PDF (opens new tab)' }).getAttribute('href')
@@ -117,8 +128,19 @@ test('external client submits one PDF to the requested matter', async ({ page, b
     await replacement.getByRole('button', { name: 'Record review' }).click()
     await review.getByRole('button', { name: 'Accept submission' }).click()
     await expect(replacement).toContainText('Accepted')
+    await page.getByRole('link', { name: 'Activity', exact: true }).click()
+    await expect(history.getByRole('link', { name: 'Submission accepted' }).first()).toBeVisible()
+    await expect(history.getByRole('link', { name: 'Correction requested' }).first()).toBeVisible()
+    for (const size of sizes) {
+      await page.setViewportSize(size)
+      expect(await history.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      await history.screenshot({ path: testInfo.outputPath(`matter-activity-${size.width}.png`) })
+    }
+    await page.getByRole('link', { name: 'Requests', exact: true }).click()
     await expect(request.filter({ hasText: 'Correction requested' })).toHaveCount(1)
     expect((await (await page.request.get(endpoint!)).body()).equals(readFileSync(fixture))).toBe(true)
+    await navigate(page, 'Overview')
+    await expect(pending.getByText(label, { exact: true })).toHaveCount(0)
   } finally {
     await client.close()
   }
