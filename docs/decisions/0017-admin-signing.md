@@ -1,7 +1,0 @@
-# 0017: Administrator signing of exact PDF versions
-
-The Admin signing API uses the existing authenticated session and CSRF protection. It signs one immutable document version, using the account display name as the required typed signature and persisting the account ID. No email link or client account is involved.
-
-`SignedRecords.SignatureRequestId` is nullable and `AdminUserId` is a nullable foreign key to `AspNetUsers`. A check constraint requires exactly one source. The existing unique document foreign key still permits only one signed record per PDF version. The service rejects an active client invitation before Admin signing. A matter row lock serializes signing with new invitations, archiving and other Admin signatures; client completion locks the same matter row. The original bytes remain unchanged, while the generated signed PDF and both SHA-256 hashes are stored in the same database transaction. The certificate states whether the signer used an authenticated Admin session or an email link.
-
-Signing is a demo electronic signature. The certificate records the signing method. The workspace reuses the existing version panel so staff can review the exact PDF, consent to signing, and download the resulting copy. Existing client-signed rows remain valid after migration. A rollback to the previous schema requires removing Admin-signed records first because the old column cannot represent them.

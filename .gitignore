@@ -1,4 +1,7 @@
 .local/
+/.agents/
+/skills/
+/skills-lock.json
 .env
 .env.*
 !.env.example

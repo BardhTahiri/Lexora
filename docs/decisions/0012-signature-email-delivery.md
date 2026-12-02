@@ -1,7 +1,0 @@
-# Signature invitation delivery
-
-The API commits the request and encrypted outbox entry together. An optional hosted worker polls the database and builds the invitation from the configured public origin. The token is present only in the link fragment. Mail contains neither the PDF nor matter details. SMTP and configuration failures are logged without addresses, body text or token values.
-
-The worker locks the outbox entry and matter while it checks eligibility and makes a bounded SMTP attempt. This prevents a second worker from sending the same entry at the same time and serializes delivery with archive and revoke. Same matter writes can wait for the SMTP attempt, bounded by a ten second cancellation deadline. After an ordinary SMTP failure it retries after one and then two minutes, persisting the schedule. A third failure or an unreadable payload sets Delivery failed. Success sets Sent and records when the relay accepted the message. Ineligible, successful and terminal entries have their encrypted payload removed.
-
-SMTP acceptance and database commit cannot be atomic. A crash or lost acknowledgment can yield a duplicate email containing the same link. Sent does not prove inbox delivery, and there is no bounce tracking. Admins can revoke a failed request and replace it. Mailpit is the local SMTP sink and delivery is disabled by default. Viewed, Started and Signed are separate future transitions.
